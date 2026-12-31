@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), KEY = 'bridge-brigade-1', D = Director;
-  const fresh = () => ({ level: 1, bonus: false, round: 1, heat: D.HEAT_START, beaten: 0, tries: 0, coins: 0, best: 0, sound: true, gfx: 'auto', auto: 0, perks: {}, picks: null, daily: null, kit: {}, seen: {}, at: 0 });
+  const fresh = () => ({ level: 1, bonus: false, round: 1, heat: D.HEAT_START, beaten: 0, tries: 0, coins: 0, best: 0, sound: true, music: true, gfx: 'auto', auto: 0, perks: {}, picks: null, daily: null, kit: {}, seen: {}, at: 0 });
   let save = fresh(), db = null, me = null;
   try { save = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 
@@ -27,7 +27,7 @@
       if (snap.exists) {
         const c = Object.assign(fresh(), snap.data()), same = stage(c) === stage(save), ahead = stage(c) > stage(save) || (same && (c.at || 0) > (save.at || 0)) || (same && !c.at && !save.at && c.coins > save.coins);
         const best = Math.max(c.best, save.best);
-        if (ahead && !game) { save = Object.assign(c, { sound: save.sound }); settle(); prep(); }
+        if (ahead && !game) { save = Object.assign(c, { sound: save.sound, music: save.music }); settle(); prep(); }
         save.best = best;
       }
       db = d; if (!$('shop').hidden) shop(); else if (!$('home').hidden) home(); if (!snap.exists || (save.at || 0) > (snap.data().at || 0)) keep();
@@ -57,7 +57,7 @@
 
   /* ---------- sound ---------- */
   let ac = null, out = null, lastShot = 0, lastPop = 0;
-  function wake() { if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination); } catch (e) { ac = null; } }
+  function wake() { if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination); Music.attach(ac, ac.destination); } catch (e) { ac = null; } }
   function tone(f0, f1, len, vol, type = 'square', at = 0) {
     if (!ac || !save.sound) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
@@ -120,7 +120,9 @@
   }
   const baseOf = l => Math.floor((l - 1) / Sim.CYCLE) * Sim.CYCLE + 1;
   function where(el) { save.bonus ? route(el, baseOf(save.level - 1), 'star') : route(el, baseOf(save.level), save.level); }
+  const SONG = ['sea', 'snow', 'lava', 'city'];
   function home() {
+    Music.play('home'); Music.muffle(false);
     game = null; paused = false; View.clear(); place(); dailyHome(); $('hud').hidden = $('count').hidden = $('tip').hidden = $('blast').hidden = true; show('home');
     where($('route')); $('play').textContent = save.bonus ? 'Gold rush' : 'Level ' + save.level; $('play').classList.toggle('gold', save.bonus);
     const s = [['Coins', save.coins]]; if (save.best) s.push(['Best gold rush', save.best]);
@@ -141,6 +143,7 @@
   };
   const next = u => save.kit[u.id] || 0, bossDue = () => save.level % Sim.CYCLE === 0;
   function shop(bought) {
+    Music.play('home');
     show('shop'); $('hud').hidden = $('count').hidden = $('tip').hidden = $('blast').hidden = true;
     $('bank').textContent = fmt(save.coins); $('go').textContent = save.bonus ? 'Start gold rush' : bossDue() ? 'Fight the boss' : 'Start level ' + save.level; $('go').classList.toggle('fight', !save.bonus && bossDue()); $('go').classList.toggle('gold', save.bonus);
     const q = Sim.special(save.level); $('ahead').textContent = save.bonus || save.level % Sim.CYCLE === 0 ? '' : q.twist ? 'Ahead: ' + TW[q.twist][0].toLowerCase() : q.hero ? 'Ahead: ' + HR[q.hero] + ' to rescue' : (save.level - 1) % 10 === 0 && save.level > 1 ? 'Ahead: ' + PL[q.place].slice(3) : '';
@@ -199,7 +202,7 @@
   const pack = () => 'BB1.' + btoa(JSON.stringify(Object.assign({}, save, { gfx: 'auto', auto: 0 })));
   function unpack(t) {
     const m = /BB1\.([A-Za-z0-9+/=]+)/.exec(t.replace(/\s+/g, '')); if (!m) return null; let o; try { o = JSON.parse(atob(m[1])); } catch (e) { return null; }
-    const f = fresh(), num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? Sim.clamp(v, a, b) : d, int = (v, a, b, d) => Math.floor(num(v, a, b, d)), out = Object.assign({}, f, { level: int(o.level, 1, 9999, 1), bonus: !!o.bonus, round: int(o.round, 1, 9999, 1), heat: num(o.heat, 0.2, 3, f.heat), beaten: num(o.beaten, 0, 3, 0), tries: int(o.tries, 0, 999, 0), coins: int(o.coins, 0, 1e9, 0), best: int(o.best, 0, 1e9, 0), sound: o.sound !== false, picks: int(o.picks, 0, 99, 0), kit: {}, perks: {}, seen: {} });
+    const f = fresh(), num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? Sim.clamp(v, a, b) : d, int = (v, a, b, d) => Math.floor(num(v, a, b, d)), out = Object.assign({}, f, { level: int(o.level, 1, 9999, 1), bonus: !!o.bonus, round: int(o.round, 1, 9999, 1), heat: num(o.heat, 0.2, 3, f.heat), beaten: num(o.beaten, 0, 3, 0), tries: int(o.tries, 0, 999, 0), coins: int(o.coins, 0, 1e9, 0), best: int(o.best, 0, 1e9, 0), sound: o.sound !== false, music: o.music !== false, picks: int(o.picks, 0, 99, 0), kit: {}, perks: {}, seen: {} });
     for (const u of Sim.UPGRADES) if (o.kit && o.kit[u.id]) out.kit[u.id] = int(o.kit[u.id], 0, 200, 0); for (const p of Sim.PERKS) if (o.perks && o.perks[p.id]) out.perks[p.id] = int(o.perks[p.id], 0, p.max, 0);
     for (const k of Object.keys(LESSON).concat('drag')) if (o.seen && o.seen[k]) out.seen[k] = 1; if (o.daily) out.daily = { day: int(o.daily.day, 0, 1e6, 0), won: !!o.daily.won, streak: int(o.daily.streak, 0, 99999, 0), last: int(o.daily.last, 0, 1e6, 0), best: int(o.daily.best, 0, 99999, 0) }; return out;
   }
@@ -229,13 +232,14 @@
   let game = null, paused = false, endT = 0, bossSeen = false, shownCount = -1, shownScore = -1, shownSecs = -1;
   function start(given) {
     const daily = given && given.items; wake(); const spec = daily ? given : takeSpec(); View.clear(); game = daily ? new Sim.Game(spec, Sim.parKit(D.DAILY), false, Sim.parPerks(D.DAILY)) : new Sim.Game(spec, save.kit, false, save.perks); game.daily = daily; aim = 0; slowmo = 0; shownPct = -1; doubled = false; drag = null; paused = false; endT = 0; bossSeen = false; shownCount = shownScore = shownSecs = -1;
+    Music.muffle(false); Music.play(game.bonus ? 'gold' : SONG[spec.place | 0]);
     if (game.bonus) place(); else View.setScene({ place: spec.place, twist: spec.twist }); show(''); $('hud').hidden = false; $('count').hidden = $('blast').hidden = game.bonus; $('note').style.opacity = 0; noteT = 0; $('boss').hidden = true; $('clock').hidden = !game.bonus;
     $('lvl').textContent = game.bonus ? 'Gold rush' : daily ? 'Daily' : 'Level ' + spec.level;
     if (save.seen.drag) touched = true; $('tip').hidden = touched; $('tip').style.opacity = 1;
     shout(game.bonus ? 'Gold rush!' : spec.boss ? 'Boss battle' : spec.twist ? TW[spec.twist][0] : 'Level ' + spec.level);
     if (spec.twist) { $('note').textContent = TW[spec.twist][1]; $('note').style.opacity = 1; noteT = performance.now() + 4200; } tune([440, 660], 0.1);
   }
-  function pause(on) { if (!game || game.over) return; paused = on; if (on) $('gfx').textContent = 'Graphics: ' + (save.gfx === 'auto' ? 'auto (' + View.TIERS[View.tier].name.toLowerCase() + ')' : View.TIERS[save.gfx].name.toLowerCase()); drag = null; show(on ? 'paused' : ''); }
+  function pause(on) { if (!game || game.over) return; paused = on; Music.muffle(on); if (on) $('gfx').textContent = 'Graphics: ' + (save.gfx === 'auto' ? 'auto (' + View.TIERS[View.tier].name.toLowerCase() + ')' : View.TIERS[save.gfx].name.toLowerCase()); drag = null; show(on ? 'paused' : ''); }
 
   function finish() {
     const o = game.over, was = save.bonus; let title, text, button;
@@ -295,7 +299,7 @@
       slowmo = Math.max(0, slowmo - real); const dt2 = slowmo > 0 ? dt * 0.3 : dt;
       game.step(dt2, aim);
       const shots = game.shots.length;
-      for (const e of game.events) { View.effect(e, game); hear(e); if (e.e === 'foeDown' && e.kind === 'boss') slowmo = 0.9; if (e.e === 'close' && !slowmo) slowmo = 0.3; if (e.e === 'bossIn') shout(BOSS[game.boss.type]); if (e.e === 'won' && !game.bonus) { shout('Bridge held!'); tune([523, 659, 784, 1047], 0.11); } else if (e.e === 'lost') { shout('Squad down'); tune([330, 262, 196], 0.15); } else if (e.e === 'won') tune([784, 988, 1175], 0.1); }
+      for (const e of game.events) { View.effect(e, game); hear(e); if (e.e === 'foeDown' && e.kind === 'boss') slowmo = 0.9; if (e.e === 'close' && !slowmo) slowmo = 0.3; if (e.e === 'bossIn') Music.play('boss'); if (e.e === 'won' || e.e === 'lost') Music.duck(1.6); if (e.e === 'bossIn') shout(BOSS[game.boss.type]); if (e.e === 'won' && !game.bonus) { shout('Bridge held!'); tune([523, 659, 784, 1047], 0.11); } else if (e.e === 'lost') { shout('Squad down'); tune([330, 262, 196], 0.15); } else if (e.e === 'won') tune([784, 988, 1175], 0.1); }
       game.events.length = 0;
       if (shots && !game.over && now - lastShot > 95 / Math.sqrt(game.gun)) { lastShot = now; tone(720, 260, 0.045, 0.035); }
       hud();
@@ -316,6 +320,9 @@
   $('gfx').onclick = () => { save.gfx = GFX[(GFX.indexOf(save.gfx) + 1) % GFX.length]; save.auto = 0; View.setQuality(save.gfx); gfx(); keep(); };
   if (save.gfx !== 'auto') View.setQuality(save.gfx); else if (save.auto) View.setQuality('auto', save.auto);
   View.onTier = n => { save.auto = n; };
+  const mlabel = () => { $('music').textContent = 'Music: ' + (save.music ? 'on' : 'off'); $('music').setAttribute('aria-pressed', save.music); };
+  $('music').onclick = () => { save.music = !save.music; Music.enable(save.music); mlabel(); keep(); };
+  Music.enable(save.music); mlabel();
   $('sound').onclick = () => { save.sound = !save.sound; label(); keep(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); if (ac) ac.suspend().catch(() => {}); } else if (ac) ac.resume().catch(() => {}); });
   const n = (cx, cy) => `<ellipse cx="${cx}" cy="${cy}" rx="27" ry="24" fill="#10203a"/><ellipse cx="${cx}" cy="${cy}" rx="23.5" ry="20.5" fill="#f5a80f"/><ellipse cx="${cx}" cy="${cy - 2.5}" rx="22" ry="18" fill="#ffd23c"/><ellipse cx="${cx}" cy="${cy - 2.5}" rx="14" ry="11" fill="#ffe887"/>`;
