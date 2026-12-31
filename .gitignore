@@ -1,0 +1,5 @@
+*.jks
+*.keystore
+pass.txt
+node_modules/
+.DS_Store

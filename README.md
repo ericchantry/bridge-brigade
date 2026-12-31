@@ -1,2 +1,57 @@
-# bridge-brigade
-Bridge Brigade: a 3D lane-runner for the browser and Android
+# Bridge Brigade
+
+A 3D lane-runner for your browser and your Android phone. Steer a squad along a bridge, shoot number walls to raise them, buy upgrades, beat bosses, pick perks, and take on a new daily challenge every day.
+
+## Install on Android
+
+1. On your phone, open [dist/bridge-brigade.apk](https://github.com/ericchantry/bridge-brigade/raw/main/dist/bridge-brigade.apk).
+2. If Android asks, allow your browser to install apps, then tap **Install**.
+
+Needs Android 8 or newer. After that you never have to come back here: the app checks this repo each time it opens and updates itself.
+
+To bring progress over from the web version, open **Move my progress** on its home screen, tap **Copy my code**, then paste it into the same screen in the app.
+
+## How updates work
+
+`version.json` says what the newest game and app are. Each time the app opens it reads that file:
+
+| What changed | What happens on the phone |
+|---|---|
+| Game files (`www/`) | Downloaded, checked against their SHA-256, and switched in before the game starts. No taps. |
+| The app itself (`android/`) | The app offers the new version and Android installs it over the old one. Progress is kept. |
+| Nothing, or no signal | The game starts with what it already has. |
+
+This repo has to be **public**, because the app reads it without logging in.
+
+## Publish an update
+
+```sh
+tools/build.sh game          # after changing anything in www/
+git add -A && git commit -m "What changed" && git push
+```
+
+Every phone gets it the next time the app opens. GitHub can take about five minutes to show the new file.
+
+To change the app itself you also need the Android SDK and the signing key, which is **not** in this repo. Android only accepts updates signed with the same key, so keep it safe.
+
+```sh
+ANDROID_HOME=... KEYSTORE=bridge-brigade.jks KEYSTORE_PASS=... tools/build.sh app
+```
+
+## What is where
+
+| Path | |
+|---|---|
+| `www/sim.js` | The rules: levels, enemies, bosses, perks. No drawing, so it runs in Node for testing. |
+| `www/director.js` | The difficulty algorithm. A bot play-tests several drafts of each level and keeps the best fit. |
+| `www/shaders.js`, `view.js`, `models.js` | The renderer, including the ray tracer for the road, puddles and glass. |
+| `www/game.js` | Menus, controls, sound, saving. |
+| `android/` | The app: a full-screen WebView plus the updater. |
+| `tools/career.js` | Simulates 25-level careers to check the difficulty curve. |
+| `tools/test.sh` | Tests the updater. |
+
+To play in a browser: `python3 -m http.server -d www`, then open http://localhost:8000.
+
+## Credits
+
+[three.js](https://threejs.org) (MIT). Textures from [Poly Haven](https://polyhaven.com) (CC0). [Lilita One](https://fonts.google.com/specimen/Lilita+One) by Juan Montoreano (SIL Open Font License).

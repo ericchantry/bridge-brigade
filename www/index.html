@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bridge Brigade</title>
+<meta name="claude:search" content="A 3D phone game: drag a growing squad of blue toy troopers along a sea bridge while they fire automatically at red raiders. Shoot number gates to raise them before walking through, break barrels for faster fire, beat the boss. Set off a Blast and buy upgrades with coins before each level. Every fifth level is a boss battle against a chief, a kraken or a war wagon, then a one-minute gold rush. Pick a perk after each boss, rescue caged heroes, face storms, wind, fog and broken road, travel from sea to snow, lava and a neon city, and take a one-try daily challenge. A crowd runner, lane shooter or gate-math arcade game.">
+<style>
+@font-face{font-family:'Lilita One';src:url(lilita.woff2) format('woff2');font-display:swap}
+:root{color-scheme:light;--ink:#10203a;--blue:#1aa7f0;--deep:#0b63c4;--red:#e8202e;--gold:#ffc81f;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fd0ee;color:#fff;font:400 18px/1.25 'Lilita One','Arial Rounded MT Bold',system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.edge{text-shadow:-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink),2px 2px 0 var(--ink),0 -2.5px 0 var(--ink),0 3.5px 0 var(--ink),2.5px 0 0 var(--ink),-2.5px 0 0 var(--ink)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Game view. Drag left and right to steer your squad."></canvas>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(var(--safe-t) + 12px) 12px 0;max-width:620px;margin:auto}
+#hud .top{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center}
+#hud button{pointer-events:auto;width:48px;height:48px;border-radius:14px;background:var(--deep);box-shadow:inset 0 -4px 0 #0006,0 0 0 3px var(--ink);display:grid;place-items:center}
+.bar{height:26px;border-radius:13px;background:#0b1c33b8;box-shadow:0 0 0 3px var(--ink);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#6fe0ff,var(--blue));transform:scaleX(0)}
+.bar b{position:absolute;inset:0;display:grid;place-items:center;font-weight:400;font-size:16px;white-space:nowrap}
+.purse{display:flex;align-items:center;gap:6px;height:40px;padding:0 6px 0 14px;border-radius:20px;background:linear-gradient(#48cbff,#1690e6);box-shadow:0 0 0 3px var(--ink);font-size:21px}
+.coin{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3a8 0 12%,#ffd84a 13% 45%,#f5ab12 46% 60%,#ffd23c 61%);box-shadow:0 0 0 2.5px var(--ink);flex:none}
+#boss{margin:14px auto 0;max-width:330px}#boss .bar s{position:absolute;top:0;bottom:0;left:33.3%;width:3px;background:var(--ink)}#boss .bar s+s{left:66.6%}#boss .bar i{background:linear-gradient(#ff7a6b,var(--red))}
+#clock{margin-top:12px;display:flex;justify-content:center;align-items:center;gap:16px}
+#clock span{font-size:52px;line-height:1}#clock em{font-style:normal;font-size:26px;color:var(--gold);transition:transform .15s}
+#count{position:fixed;left:0;top:0;font-size:26px;padding:1px 13px;border-radius:16px;background:var(--deep);box-shadow:0 0 0 3px var(--ink);will-change:transform;pointer-events:none}
+#tip{position:fixed;left:0;right:0;bottom:calc(var(--safe-b) + 18vh);text-align:center;font-size:24px;pointer-events:none;transition:opacity .4s}
+#tip i{display:block;width:44px;height:44px;margin:0 auto 10px;border-radius:50%;background:#fffd;box-shadow:0 0 0 3px var(--ink);animation:slide 1.6s ease-in-out infinite alternate}
+@keyframes slide{from{transform:translateX(-80px)}to{transform:translateX(80px)}}
+#shout{position:fixed;left:0;right:0;top:34vh;text-align:center;font-size:46px;line-height:1;pointer-events:none;padding:0 16px}
+#shout.go{animation:shout 1.5s ease-out both}
+@keyframes shout{0%{transform:scale(.4);opacity:0}15%{transform:scale(1.12);opacity:1}25%,75%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+</style>
+<div id="hud" hidden>
+  <div class="top">
+    <button id="pause" aria-label="Pause"><svg width="20" height="22" viewBox="0 0 20 22" fill="#fff"><rect x="1" width="6.5" height="22" rx="2"/><rect x="12.5" width="6.5" height="22" rx="2"/></svg></button>
+    <div class="bar"><i id="prog"></i><b class="edge" id="lvl"></b></div>
+    <div class="purse"><span class="edge" id="coins">0</span><span class="coin"></span></div>
+  </div>
+  <div id="boss" hidden><div class="bar"><i id="bossbar"></i><s></s><s></s><b class="edge" id="bossname">Boss</b></div></div>
+  <div id="clock" hidden><span class="edge" id="secs">60</span><em class="edge" id="mult">x1</em></div>
+</div>
+<div id="count" class="edge" hidden>5</div>
+<div id="tip" class="edge" hidden><i></i>Drag to steer</div>
+<div id="shout" class="edge" aria-live="polite"></div>
+
+<style>
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--safe-t) + 7vh) 20px calc(var(--safe-b) + 5vh);text-align:center}
+#home h1{margin:0;font-weight:400;font-size:clamp(56px,19vw,92px);line-height:.88;transform:rotate(-3deg)}
+#home h1 span{display:block}#home h1 span+span{color:#ffe04a}
+#home p{margin:14px 0 0;font-size:19px}
+.push{flex:1}
+.route{display:flex;align-items:center;justify-content:center;margin:0 0 22px}
+.route i{font-style:normal;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#17304f;box-shadow:0 0 0 3px var(--ink);font-size:17px;flex:none}
+.route i+i{margin-left:15px;position:relative}.route i+i::before{content:"";position:absolute;right:41px;width:9px;height:7px;background:var(--ink)}
+.route .done{background:#1187d8}.route .now{background:#fff;color:var(--ink);text-shadow:none;font-size:20px;transform:scale(1.2);z-index:1}
+.route .boss{background:#8d1220}.route .boss.done{background:#1187d8}.route .boss.now{background:#ff3b30;color:#fff}.route .star{border-radius:12px;background:#b77a00}.route .star.now{background:var(--gold)}
+.big{min-width:210px;padding:15px 34px 19px;border-radius:22px;font-size:34px;background:linear-gradient(#3fdcff,#1c8ff2);box-shadow:inset 0 -6px 0 #0c5fb6,0 0 0 4px var(--ink),0 8px 0 4px #10203a55}
+.big:active{transform:translateY(3px)}
+.fight.big{background:linear-gradient(#ff6a4f,#d3121f);box-shadow:inset 0 -6px 0 #7d0a14,0 0 0 4px var(--ink),0 8px 0 4px #10203a55}
+.gold.big{background:linear-gradient(#ffe45c,#ffb000);box-shadow:inset 0 -6px 0 #c47800,0 0 0 4px var(--ink),0 8px 0 4px #10203a55}
+.stats{display:flex;gap:26px;justify-content:center;margin-top:20px;font-size:17px}.stats b{font-weight:400;display:block;font-size:24px}
+.card{margin:auto;width:min(100%,370px);padding:26px 20px 28px;border-radius:26px;background:#10203ae8;box-shadow:0 0 0 4px var(--ink)}
+.card h2{margin:0;font-weight:400;font-size:38px;line-height:1.02}
+.card p{margin:10px 0 0;font-size:18px;color:#d3e6fb}
+.haul{position:relative;height:150px;margin:8px 0 6px;display:grid;place-items:center}
+.haul::before{content:"";position:absolute;width:230px;height:230px;border-radius:50%;background:repeating-conic-gradient(#fff3 0 12deg,#0000 12deg 30deg);mask:radial-gradient(#000 20%,#0000 68%);-webkit-mask:radial-gradient(#000 20%,#0000 68%);animation:spin 18s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.haul svg{position:absolute;width:150px}.haul b{position:relative;font-weight:400;font-size:48px}
+.row{display:flex;flex-direction:column;gap:18px;align-items:center;margin-top:22px}
+.plain{background:none;min-height:44px;padding:8px 18px;font-size:19px;color:#d3e6fb}
+#fail{max-width:360px;margin:auto}
+</style>
+<style>
+#blast{position:fixed;right:18px;bottom:calc(var(--safe-b) + 5vh);width:88px;height:88px;border-radius:50%;padding:0;background:conic-gradient(#ffd23c calc(var(--p,0)*1%),#17304f 0);box-shadow:0 0 0 4px var(--ink);display:grid;place-items:center;touch-action:none}
+#blast span{width:68px;height:68px;border-radius:50%;background:#254a78;display:grid;place-items:center}
+#blast.full span{background:linear-gradient(#ffe45c,#ff9d00)}#blast.full{animation:beat .6s ease-in-out infinite alternate}
+@keyframes beat{to{transform:scale(1.12)}}
+#count svg{display:inline-block;width:18px;height:20px;margin:0 2px -2px 8px}
+#note{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 118px);text-align:center;font-size:23px;line-height:1.15;padding:0 24px;pointer-events:none;opacity:0;transition:opacity .25s}
+#note b{font-weight:400;color:#ffe04a;display:block;font-size:30px}
+#edge{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;box-shadow:inset 0 0 90px 24px #ff1f1f}
+#shop{background:#0b2342b8;padding:calc(var(--safe-t) + 14px) 14px calc(var(--safe-b) + 18px)}
+#shop header{width:100%;max-width:440px;display:flex;justify-content:space-between;align-items:center;text-align:left}
+#shop h2{margin:0;font-weight:400;font-size:32px;line-height:1}
+#ups{width:100%;max-width:440px;margin:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:12px 3px;overflow-y:auto;touch-action:pan-y}
+#ups button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 8px 10px;border-radius:20px;background:#1c6fc0;box-shadow:inset 0 -5px 0 #0003,0 0 0 3px var(--ink);min-height:158px}
+#ups svg{width:50px;height:46px}#ups strong{font-weight:400;font-size:20px;line-height:1.05}
+#ups small{font-size:14.5px;line-height:1.2;color:#dcefff}#ups small u{text-decoration:none;color:#ffe04a;display:block;font-size:15.5px}
+#ups em{position:absolute;top:9px;left:11px;font-style:normal;font-size:15px}
+#ups .cost{margin-top:auto;display:flex;align-items:center;gap:6px;padding:4px 7px 4px 14px;border-radius:15px;background:#2fae3d;box-shadow:0 0 0 2.5px var(--ink);font-size:18px}
+#ups .cost .coin{width:20px;height:20px;box-shadow:0 0 0 2px var(--ink)}
+#ups .no{background:#33506f}#ups .no .cost{background:#6a7686}#ups .no svg{opacity:.65}
+#ups .hit{animation:pop .3s ease-out}@keyframes pop{40%{transform:scale(1.07)}}
+@media(max-height:700px){#ups button{min-height:132px}#ups svg{width:38px;height:34px}#ups{gap:11px}}
+@media(min-width:700px){#ups{max-width:660px;grid-template-columns:repeat(3,minmax(0,1fr))}#shop header{max-width:660px}}
+</style>
+<div id="edge"></div>
+<div id="note" class="edge" aria-live="polite"></div>
+<button id="blast" hidden aria-label="Blast"><span><svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l4.6 10.6L36 6.300l-3.600 11L41 21l-8.600 3.700 3.600 11-10.400-5.300L21 41l-4.600-10.600L6 35.700l3.600-11L1 21l8.600-3.700L6 6.300l10.400 5.300z" fill="#fff" stroke="#10203a" stroke-width="2.500" stroke-linejoin="round"/></svg></span></button>
+<section id="shop" class="screen" hidden>
+  <header><h2 class="edge" id="shopT">Upgrades<small id="ahead"></small></h2><div class="purse"><span class="edge" id="bank">0</span><span class="coin"></span></div></header>
+  <div id="ups"></div>
+  <button class="big edge" id="go">Start</button>
+</section>
+<section id="home" class="screen">
+  <h1 class="edge"><span>Bridge</span><span>Brigade</span></h1>
+  <p class="edge" id="sub">Hold the bridge. Grow the squad.</p>
+  <div class="push"></div>
+  <div class="route edge" id="route"></div>
+  <button class="big edge" id="play">Level 1</button>
+  <button id="today"></button>
+  <div class="stats edge" id="stats"></div>
+  <button class="plain" id="mv">Move my progress</button>
+</section>
+<section id="end" class="screen" hidden>
+  <div class="card">
+    <h2 class="edge" id="endT"></h2>
+    <div class="haul"><svg viewBox="0 0 150 100" id="pile" aria-hidden="true"></svg><b class="edge" id="endN"></b></div>
+    <div class="route edge" id="route2"></div>
+    <p id="endP"></p>
+    <div class="row"><button class="big edge" id="next">Next</button></div>
+  </div>
+</section>
+<style>
+#shopT small{display:block;font-size:16px;color:#ffe04a;min-height:1.1em;margin-top:5px}
+#today{margin-top:20px;padding:9px 22px 11px;border-radius:18px;background:#17304fe0;box-shadow:0 0 0 3px var(--ink);display:flex;gap:12px;align-items:baseline;font-size:19px}
+#today small{font-size:15px;color:#ffe04a}#today.used{background:#17304f99}
+#home .stats{margin-top:14px}#home .plain{margin-top:2px;font-size:15.5px;text-shadow:0 1px 3px #000a}
+#perk,#daily,#move{background:#0b2342b8}
+#perk h2{margin:0 0 6px;font-weight:400;font-size:36px}#perk p{margin:0 0 22px;font-size:18px}
+#perks{width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px}
+#perks button{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:17px 16px 20px;border-radius:22px;background:#1c6fc0;box-shadow:inset 0 -6px 0 #0003,0 0 0 4px var(--ink)}
+#perks button:active{transform:translateY(2px)}#perks svg{width:62px;height:58px}#perks strong{display:block;font-weight:400;font-size:24px;line-height:1.05}#perks small{display:block;font-size:16px;line-height:1.25;color:#dcefff;margin-top:5px}
+#daily .nums{display:flex;justify-content:center;gap:40px;margin-top:18px;font-size:16px;color:#d3e6fb}#daily .nums b{display:block;font-weight:400;font-size:40px;color:#fff}
+#dgo:disabled{filter:grayscale(.7);opacity:.75}
+#code{width:100%;height:110px;margin-top:16px;border-radius:14px;border:3px solid var(--ink);padding:10px;font:16px/1.3 monospace;background:#e8f2fc;color:#10203a;resize:none;user-select:text;-webkit-user-select:text;word-break:break-all}
+#move .row{gap:12px}#move .big{font-size:24px;min-width:240px;padding:11px 20px 15px}
+</style>
+<section id="perk" class="screen" hidden>
+  <div style="margin:auto;width:100%;display:flex;flex-direction:column;align-items:center">
+    <h2 class="edge">Choose a perk</h2><p class="edge">You keep it for good.</p>
+    <div id="perks"></div>
+  </div>
+</section>
+<section id="daily" class="screen" hidden>
+  <div class="card">
+    <h2 class="edge">Daily challenge</h2>
+    <p id="dtext"></p>
+    <div class="nums"><span><b class="edge" id="dstreak">0</b>day streak</span><span><b class="edge" id="dbest">0</b>best</span></div>
+    <div class="row"><button class="big edge" id="dgo">Building...</button><button class="plain" id="dback">Back</button></div>
+  </div>
+</section>
+<section id="move" class="screen" hidden>
+  <div class="card">
+    <h2 class="edge">Move progress</h2>
+    <p id="mvmsg"></p>
+    <textarea id="code" aria-label="Save code" spellcheck="false" autocomplete="off" placeholder="Paste a save code here"></textarea>
+    <div class="row"><button class="big edge" id="mvcopy">Copy my code</button><button class="big edge" id="mvload">Load this code</button><button class="plain" id="mvback">Back</button></div>
+  </div>
+</section>
+<section id="paused" class="screen" hidden>
+  <div class="card">
+    <h2 class="edge">Paused</h2>
+    <div class="row"><button class="big edge" id="resume">Resume</button>
+    <button class="plain" id="sound" aria-pressed="true">Sound: on</button>
+    <button class="plain" id="gfx">Graphics: auto</button>
+    <button class="plain" id="quit">Leave level</button></div>
+  </div>
+</section>
+
+<script src="three.min.js"></script>
+<script src="sim.js"></script>
+<script src="director.js"></script>
+<script src="shaders.js"></script>
+<script src="models.js"></script>
+<script src="view.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
