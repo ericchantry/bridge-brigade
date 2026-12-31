@@ -46,6 +46,7 @@ ANDROID_HOME=... KEYSTORE=bridge-brigade.jks KEYSTORE_PASS=... tools/build.sh ap
 | `www/director.js` | The difficulty algorithm. A bot play-tests several drafts of each level and keeps the best fit. |
 | `www/shaders.js`, `view.js`, `models.js` | The renderer, including the ray tracer for the road, puddles and glass. |
 | `www/game.js` | Menus, controls, sound, saving. |
+| `www/music.js`, `www/music/` | The soundtrack: seven loops, and the player that fades between them. |
 | `android/` | The app: a full-screen WebView plus the updater. |
 | `tools/career.js` | Simulates 25-level careers to check the difficulty curve. |
 | `tools/test.sh` | Tests the updater. |
@@ -54,4 +55,4 @@ To play in a browser: `python3 -m http.server -d www`, then open http://localhos
 
 ## Credits
 
-[three.js](https://threejs.org) (MIT). Textures from [Poly Haven](https://polyhaven.com) (CC0). [Lilita One](https://fonts.google.com/specimen/Lilita+One) by Juan Montoreano (SIL Open Font License).
+[three.js](https://threejs.org) (MIT). Textures from [Poly Haven](https://polyhaven.com) (CC0). [Lilita One](https://fonts.google.com/specimen/Lilita+One) by Juan Montoreano (SIL Open Font License). Music generated for this game with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (MIT).

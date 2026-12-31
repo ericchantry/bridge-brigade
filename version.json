@@ -1,7 +1,7 @@
 {
-  "game": 2,
-  "gameUrl": "https://raw.githubusercontent.com/ericchantry/bridge-brigade/main/dist/game-2.zip",
-  "gameSha256": "86e49a062b94241a00350b24cf3466ca15060980d1696fdefc538a61a39bf92a",
+  "game": 3,
+  "gameUrl": "https://raw.githubusercontent.com/ericchantry/bridge-brigade/main/dist/game-3.zip",
+  "gameSha256": "2a33eccc2db99922effc8db207ea4184b27224547cea334a2cae8261ab762d35",
   "app": 1,
   "appUrl": "https://raw.githubusercontent.com/ericchantry/bridge-brigade/main/dist/bridge-brigade.apk",
   "appSha256": "6b4848f7380e92cbf150ed93770a15f6a6725bc88e97e1458201795b177c0050"

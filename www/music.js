@@ -3,7 +3,15 @@
 (function () {
   'use strict';
   // from, to: the loop in seconds, cut on a bar line so the repeat cannot be heard
-  const TRACKS = {};
+  const TRACKS = {
+    home: { from: 0.1000, to: 38.5006, gain: 0.98 },
+    sea: { from: 0.1000, to: 30.1000, gain: 0.90 },
+    snow: { from: 0.1000, to: 38.5000, gain: 0.90 },
+    lava: { from: 0.1000, to: 36.2651, gain: 1.08 },
+    city: { from: 0.1000, to: 46.1800, gain: 0.85 },
+    boss: { from: 0.1000, to: 32.1114, gain: 0.99 },
+    gold: { from: 0.1000, to: 48.1000, gain: 0.86 }
+  };
   const FADE = 1.1, LEVEL = 0.34, KEEP = 3;
   let ac = null, bus = null, low = null, on = true, want = '', now = null; const got = new Map();
   function attach(context, out) {
