@@ -82,9 +82,9 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 #fail{max-width:360px;margin:auto}
 </style>
 <style>
-#blast{position:fixed;right:18px;bottom:calc(var(--safe-b) + 5vh);width:88px;height:88px;border-radius:50%;padding:0;background:conic-gradient(#ffd23c calc(var(--p,0)*1%),#17304f 0);box-shadow:0 0 0 4px var(--ink);display:grid;place-items:center;touch-action:none}
+#blast{position:fixed;right:18px;bottom:calc(var(--safe-b) + 5vh);width:88px;height:88px;border-radius:50%;padding:0;background:conic-gradient(#4dff7c calc(var(--p,0)*1%),#17304f 0);box-shadow:0 0 0 4px var(--ink);display:grid;place-items:center;touch-action:none}
 #blast span{width:68px;height:68px;border-radius:50%;background:#254a78;display:grid;place-items:center}
-#blast.full span{background:linear-gradient(#ffe45c,#ff9d00)}#blast.full{animation:beat .6s ease-in-out infinite alternate}
+#blast.full span{background:radial-gradient(#3dff6e,#3b0f78 75%)}#blast.full{animation:beat .6s ease-in-out infinite alternate}
 @keyframes beat{to{transform:scale(1.12)}}
 #count svg{display:inline-block;width:18px;height:20px;margin:0 2px -2px 8px}
 #note{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 118px);text-align:center;font-size:23px;line-height:1.15;padding:0 24px;pointer-events:none;opacity:0;transition:opacity .25s}
@@ -107,7 +107,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 </style>
 <div id="edge"></div>
 <div id="note" class="edge" aria-live="polite"></div>
-<button id="blast" hidden aria-label="Blast"><span><svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l4.6 10.6L36 6.300l-3.600 11L41 21l-8.600 3.700 3.600 11-10.400-5.300L21 41l-4.600-10.600L6 35.700l3.600-11L1 21l8.600-3.700L6 6.300l10.400 5.300z" fill="#fff" stroke="#10203a" stroke-width="2.500" stroke-linejoin="round"/></svg></span></button>
+<button id="blast" hidden aria-label="Blast"><span><svg width="52" height="44" viewBox="0 0 52 44" aria-hidden="true" stroke="#10203a" stroke-width="2.5" stroke-linejoin="round"><path d="M3 23C13 7 39 7 49 23 39 39 13 39 3 23z" fill="#d6ffe0"/><circle cx="26" cy="23" r="10.5" fill="#7a2be0"/><ellipse cx="26" cy="23" rx="3" ry="8.5" fill="#10203a" stroke="none"/><circle cx="30" cy="18.5" r="2.2" fill="#fff" stroke="none"/></svg></span></button>
 <section id="shop" class="screen" hidden>
   <header><h2 class="edge" id="shopT">Upgrades<small id="ahead"></small></h2><div class="purse"><span class="edge" id="bank">0</span><span class="coin"></span></div></header>
   <div id="ups"></div>

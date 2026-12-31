@@ -279,7 +279,7 @@
       this.over = { won, left: this.men.length, peak: this.peak, score: this.score, kills: this.kills };
       this.emit(won ? 'won' : 'lost', {});
     }
-    pay(n, x, d, y) { n = Math.max(1, Math.round(n * this.pays)); this.score += n; this.emit('pay', { n, x, d, y: y || 1.6 }); }
+    pay(n, x, d, y) { n = Math.max(1, Math.round(n * this.pays)); this.score += n; const w = this.reaping && this.wave; if (w) { w.sum += n; w.got++; } this.emit('pay', { n, x, d, y: y || 1.6, hex: !!w }); }
 
     step(dt, aim) {
       if (this.over) return;
@@ -413,7 +413,7 @@
 
     killFoe(f, paid) {
       f.dead = true; this.kills++;
-      this.emit('foeDown', { x: f.x, d: f.d, kind: f.kind, size: f.size });
+      this.emit('foeDown', { x: f.x, d: f.d, kind: f.kind, size: f.size, hex: f.hex, ph: f.ph });
       if (paid) {
         const c = COIN[f.kind];
         this.pay(this.bonus ? c * this.mult : c, f.x, f.d, 1.4 * f.size);
@@ -435,15 +435,15 @@
     /* The player's own ability: a shockwave that hits every raider ahead. */
     blast() {
       if (this.charge < 1 || this.over || this.bonus) return false;
-      this.charge = 0; this.wave = { d: 0, dmg: this.men.length * RATE * this.gun * this.power * 1.8 * (1 + 0.1 * this.kit.blast), done: {} }; if (this.pk.frost) this.slowT = 2 + this.pk.frost * 1.5;
+      this.charge = 0; this.wave = { d: 0, dmg: this.men.length * RATE * this.gun * this.power * 1.8 * (1 + 0.1 * this.kit.blast), done: {}, magic: true, sum: 0, got: 0, x: this.x }; if (this.pk.frost) this.slowT = 2 + this.pk.frost * 1.5;
       this.emit('blast', { x: this.x }); return true;
     }
     stepWave(dt) {
-      const w = this.wave; w.d += 42 * dt;
+      const w = this.wave; w.d += (w.magic ? 25 : 42) * dt;
       for (const f of this.foes) if (!f.dead && !w.done[f.id] && f.d > -2 && f.d < w.d) {
-        w.done[f.id] = 1; f.hit = this.t; f.hp -= w.dmg * (f.stun > 0 ? 1.6 : 1); if (f.hp <= 0.001) this.killFoe(f, true); else if (f.kind !== 'boss') f.d += 1.5;
+        w.done[f.id] = 1; f.hit = this.t; f.hp -= w.dmg * (f.stun > 0 ? 1.6 : 1); if (f.hp <= 0.001) { f.hex = w.magic; this.reaping = !!w.magic; this.killFoe(f, true); this.reaping = false; } else { if (w.magic) this.emit('scorch', { x: f.x, d: f.d, size: f.size, boss: f.kind === 'boss' }); if (f.kind !== 'boss') f.d += 1.5; }
       }
-      if (w.d > 25) this.wave = null;
+      if (w.d > 25) { if (w.got) this.emit('reaped', { n: w.sum, kills: w.got, x: w.x }); this.wave = null; }
     }
 
     closeCall() {

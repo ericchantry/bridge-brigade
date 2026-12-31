@@ -72,6 +72,21 @@
     leg: merge([part(cap(0.118, 0.22), 0xb0101b, CLOTH, 0, -0.18, 0), part(cap(0.105, 0.18), 0x8d0c16, CLOTH, 0, -0.38, 0), part(cap(0.12, 0.1), 0x6b4526, CLOTH, 0, -0.49, 0), part(cap(0.095, 0.15), 0x2b1a10, LEATHER, 0, -0.585, -0.06, Math.PI / 2)]),
     arm: merge([part(cap(0.1, 0.14), SKIN, FLESH, 0, -0.12, 0), part(cap(0.088, 0.14), SKIN, FLESH, 0, -0.3, 0), part(tube(0.1, 0.092, 0.14, 12), 0x3a2314, LEATHER, 0, -0.33, 0), part(ball(0.11, 12, 9), 0xe9e2d2, LEATHER, 0, -0.46, 0)])
   };
+  // what is left once the magic has had its way
+  const OLD = 0xe9dfc3, bone = (len, r) => [part(tube(r * 0.62, r * 0.62, len, 8), OLD, BONE, 0, -len / 2, 0), part(ball(r * 1.15, 8, 6), OLD, BONE, 0, 0, 0), part(ball(r * 1.1, 8, 6), OLD, BONE, 0, -len, 0)];
+  const at = (list, x, y, z) => list.map(g => { g.translate(x, y, z); return g; });
+  const skeleton = {
+    body: merge([
+      part(ball(0.19, 16, 12), OLD, BONE, 0, 1.46, 0, 0, 0, 0, 0.94, 1.05, 1.08), part(box(0.2, 0.12, 0.17), OLD, BONE, 0, 1.3, -0.07), part(box(0.17, 0.018, 0.03), 0x1a1210, PAINT, 0, 1.305, -0.155),
+      ...[1, -1].flatMap(s => [part(ball(0.056, 10, 8), 0x140c0a, PAINT, 0.075 * s, 1.45, -0.158), part(ball(0.026, 8, 6), 0x7dff9a, GLOW, 0.075 * s, 1.45, -0.2)]), part(cone(0.026, 0.06, 5), 0x140c0a, PAINT, 0, 1.385, -0.19),
+      ...Array.from({ length: 8 }, (_, i) => part(ball(0.047, 8, 6), OLD, BONE, 0, 0.72 + i * 0.072, 0.05, 0, 0, 0, 1, 0.7, 1)),
+      ...Array.from({ length: 5 }, (_, i) => part(ringG(0.2 - Math.abs(i - 1.6) * 0.018, 0.02, Math.PI * 1.72, 18), OLD, BONE, 0, 0.88 + i * 0.075, -0.03, Math.PI / 2 - 0.18, 0, Math.PI * 0.64, 1, 0.82, 1)),
+      part(box(0.05, 0.3, 0.03), OLD, BONE, 0, 1.03, -0.19), part(cap(0.028, 0.42, 6), OLD, BONE, 0, 1.19, -0.06, 0, 0, Math.PI / 2), part(ball(0.15, 12, 8), OLD, BONE, 0, 0.68, 0.01, 0, 0, 0, 1.15, 0.55, 0.75),
+      part(horn(1), 0xf1e2c0, BONE, 0.14, 1.56, 0), part(horn(-1), 0xf1e2c0, BONE, -0.14, 1.56, 0)
+    ]),
+    leg: merge([...bone(0.27, 0.042), ...at(bone(0.27, 0.036), 0, -0.29, 0), part(box(0.09, 0.05, 0.22), OLD, BONE, 0, -0.62, -0.05)]),
+    arm: merge([...bone(0.2, 0.036), ...at(bone(0.2, 0.031), 0, -0.22, 0), ...[-1, 0, 1].map(i => part(cap(0.014, 0.09, 5), OLD, BONE, i * 0.032, -0.49, 0, 0, 0, i * 0.2))])
+  };
   const club = (len, r) => { const a = [part(tube(0.035, 0.045, len, 10), 0x5b3a1e, LEATHER, 0, -0.46, -len / 2 + 0.1, Math.PI / 2), part(tube(r, r * 0.8, len * 0.42, 14), 0x4a5058, STEEL, 0, -0.46, -len + 0.12, Math.PI / 2)]; for (let i = 0; i < 12; i++) { const t = i / 4 * Math.PI * 2 + (i >> 2) * 0.5; a.push(part(cone(0.035, 0.13, 7), 0xb9c0c8, STEEL, Math.cos(t) * (r + 0.03), -0.46 + Math.sin(t) * (r + 0.03), -len + 0.0 + (i >> 2) * len * 0.13, 0, 0, t - Math.PI / 2)); } return a; };
   const chief = {
     body: merge([
@@ -126,5 +141,5 @@
     for (let i = 0; i < Q.count; i++) { const f = Math.floor(i / 3) * 3, y = (Q.getY(f) + Q.getY(f + 1) + Q.getY(f + 2)) / 3, s = y + N.getY(f) * 0.3 > snowAt ? 1 : 0, sh = 0.8 + 0.4 * Math.abs(Math.sin(f * 12.9)); c[i * 3] = (s ? B.r : A.r * sh); c[i * 3 + 1] = (s ? B.g : A.g * sh); c[i * 3 + 2] = (s ? B.b : A.b * sh); m[i * 2] = 0.9; }
     g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setAttribute('aMat', new T.BufferAttribute(m, 2)); return g;
   }
-  window.Models = { heroes, cage, peak, trooper, raider, chief, crab, plate, keg, chest, mine, coin, spear, rail, wagonHull, wagonWheel, turret, krakenHead, arm, part, merge, ball, box, tube, cone, ringG, lathe, C, STEEL, PAINT, LEATHER, CLOTH };
+  window.Models = { skeleton, heroes, cage, peak, trooper, raider, chief, crab, plate, keg, chest, mine, coin, spear, rail, wagonHull, wagonWheel, turret, krakenHead, arm, part, merge, ball, box, tube, cone, ringG, lathe, C, STEEL, PAINT, LEATHER, CLOTH };
 })();

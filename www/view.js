@@ -36,7 +36,7 @@
     uScroll: { value: 0 }, uTime: { value: 0 }, uGrid: { value: gridTex }, uBossA: { value: v4(G.BOSS) }, uBossB: { value: v4(G.BOSS) }, uBossN: { value: 0 }, uBossCol: { value: new T.Vector3(0.5, 0.05, 0.05) },
     uGate: { value: v4(G.GATES) }, uGateCol: { value: v4(G.GATES) }, uGateN: { value: 0 }, uLamp: { value: new T.Vector4() }, uLampCol: { value: new T.Vector3(1, 0.6, 0.25) }, uMuzzle: { value: new T.Vector4() }, uWet: { value: 1 },
     uTex: { value: tx.road }, uNrm: { value: tx.roadN }, uWave: { value: tx.sea }, uDisk: { value: 26 }, uDetail: { value: tx.stoneN },
-    uFog: { value: 0.0098 }, uFogC: { value: new T.Color() }, uPlace: { value: 0 }, uAmb: { value: 1 }, uNight: { value: 0 }, uHole: { value: v4(4) }, uHoleN: { value: 0 }
+    uFog: { value: 0.0098 }, uFogC: { value: new T.Color() }, uPlace: { value: 0 }, uAmb: { value: 1 }, uNight: { value: 0 }, uHex: { value: new T.Vector4() }, uHole: { value: v4(4) }, uHoleN: { value: 0 }
   };
   const shader = (vs, fs, o) => new T.ShaderMaterial(Object.assign({ vertexShader: vs, fragmentShader: fs, uniforms: U }, o));
 
@@ -48,7 +48,7 @@
       for (const k of ['uSun', 'uScroll', 'uDetail', 'uFog', 'uFogC', 'uPlace', 'uTime']) s.uniforms[k] = U[k]; Object.assign(s.uniforms, x.uniforms || {});
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vBB,vOb;${x.verts ? 'attribute vec2 aMat; varying vec2 vMat;' : ''}${x.vHead || ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n${x.vBody || ''}\nvOb=position;${x.verts ? 'vMat=aMat;' : ''}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${x.vNormal || ''}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>\nvec4 bbw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nbbw=instanceMatrix*bbw;\n#endif\nvBB=(modelMatrix*bbw).xyz;`);
+        .replace('#include <project_vertex>', `${x.proj || '#include <project_vertex>'}\nvec4 bbw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nbbw=instanceMatrix*bbw;\n#endif\nvBB=(modelMatrix*bbw).xyz;`);
       const lights = T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=bbVis;');
       let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vBB,vOb; uniform vec3 uSun,uFogC; uniform float uScroll,uFog,uPlace,uTime; uniform sampler2D uDetail;${x.verts ? 'varying vec2 vMat;' : ''}\n${G.BRIDGE}`)
         .replace('#include <lights_fragment_begin>', `float bbVis=bridgeVis(vBB,uSun);\n${lights}`);
@@ -56,7 +56,7 @@
       if (x.pack) f = f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(texture2D(normalMap,vNormalMapUv).b*roughness,.08,1.);').replace('#include <normal_fragment_maps>', 'vec3 mapN; mapN.xy=texture2D(normalMap,vNormalMapUv).xy*2.-1.; mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy))); mapN.xy*=normalScale; normal=normalize(tbn*mapN);');
       if (x.crowd) f = f.replace('#include <aomap_fragment>', 'float cao=mix(.38,1.,smoothstep(.0,1.35,vBB.y)); reflectedLight.indirectDiffuse*=cao; reflectedLight.indirectSpecular*=cao;');
       f = f.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n{ float fd=length(vViewPosition); gl_FragColor.rgb=mix(gl_FragColor.rgb,uFogC,clamp(1.-exp(-pow(fd*uFog,2.2)),0.,1.)); }');
-      if (x.frag) f = x.frag(f); s.fragmentShader = f;
+      if (x.frag) f = x.frag(f); s.fragmentShader = f; if (x.vert) s.vertexShader = x.vert(s.vertexShader);
     };
     m.customProgramCacheKey = () => JSON.stringify([!!x.verts, !!x.pack, !!x.crowd, x.key || '']); patched.push(m); return m;
   }
@@ -156,7 +156,7 @@
       add(u) {                                        // x y z s yaw lean roll step stride arms pump spread glow
         if (n >= n0) return;
         E.set(u.lean || 0, u.yaw || 0, u.roll || 0, 'YXZ'); Q.setFromEuler(E); R.compose(P.set(u.x, u.y || 0, u.z), Q, Z.setScalar(u.s || 1));
-        const st = u.stride || 0, bob = Math.abs(Math.sin(u.step || 0)) * 0.05 * st; K.setScalar(1 + (u.glow || 0) * 5);
+        const st = u.stride || 0, bob = Math.abs(Math.sin(u.step || 0)) * 0.05 * st; K.setScalar(u.go === undefined ? 1 + (u.glow || 0) * 5 : u.go);
         E.set(0, Math.sin(u.step || 0) * 0.09 * st, 0); Q.setFromEuler(E); L.compose(P.set(0, bob, 0), Q, ONE); M.multiplyMatrices(R, L); body.setMatrixAt(n, M); body.setColorAt(n, K);
         for (let k = 0; k < 2; k++) {
           const sd = k ? 1 : -1, sw = Math.sin(u.step || 0) * sd * st;
@@ -172,16 +172,32 @@
   const blues = troupe(MD.trooper, 96, skinMat), reds = troupe(MD.raider, 130, skinMat), crabs = troupe(MD.crab, 30, skinMat), chiefs = troupe(MD.chief, 1, skinMat);
   const pale = troupe(MD.raider, 40, stoneSkin(0xb9b0a2), false), paleB = troupe(MD.trooper, 30, stoneSkin(0xa9bccb), false), golds = troupe(MD.raider, 40, goldSkin);
   const heroes = { medic: troupe(MD.heroes.medic, 2, skinMat), sniper: troupe(MD.heroes.sniper, 2, skinMat), guardian: troupe(MD.heroes.guardian, 2, skinMat) };
-  const troupes = [...Object.values(heroes), blues, reds, crabs, chiefs, pale, paleB, golds];
+  /* Victims of the Blast. Each instance carries how far gone it is in its colour slot.
+     Flesh sags, runs and drips away; the bones under it glow, blacken and crumble to ash. */
+  const DOOM = `varying float vGo; float dh(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+    float dn(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(dh(i),dh(i+vec3(1,0,0)),f.x),mix(dh(i+vec3(0,1,0)),dh(i+vec3(1,1,0)),f.x),f.y),mix(mix(dh(i+vec3(0,0,1)),dh(i+vec3(1,0,1)),f.x),mix(dh(i+vec3(0,1,1)),dh(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
+  const doomed = (key, move, look) => real({ vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide }, { verts: 1, crowd: 1, key, vHead: 'uniform float uTime;' + DOOM,
+    proj: `vec4 wq=instanceMatrix*vec4(transformed,1.); vec3 ctr=instanceMatrix[3].xyz; float big=length(instanceMatrix[1].xyz); { ${move} } vec4 mvPosition=viewMatrix*wq; gl_Position=projectionMatrix*mvPosition;`,
+    vert: v => v.replace('#include <color_vertex>', 'vColor=color; vGo=instanceColor.x;'),
+    frag: f => f.replace('#include <common>', '#include <common>\n' + DOOM).replace('#include <map_fragment>', look) });
+  const meltMat = doomed('melt',
+    'float go=vGo=instanceColor.x; float lag=dn(wq.xyz*vec3(5.,1.2,5.)); float k=smoothstep(0.,1.,clamp(go*1.7-lag*.62,0.,1.)); float h=wq.y; wq.y=mix(h,h*.1+.03*big,k)-.16*big*k*lag; wq.y=max(wq.y,.03); vec2 o=wq.xz-ctr.xz; wq.xz+=o*k*(.55+.5*lag)*(1.-.4*clamp(h/(1.6*big),0.,1.)); wq.x+=sin(h*9.+uTime*7.)*.035*go*(1.-k);',
+    'float dq=dn(vOb*vec3(9.,4.5,9.)); float hole=smoothstep(.12,.95,vGo)*1.12; if(dq<hole-.12) discard; float wetk=smoothstep(0.,.35,vGo); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.13,.1)*(.5+dq),wetk*.7); vec3 doomGlow=vec3(.15,2.6,.5)*(1.-smoothstep(.0,.16,dq-hole+.12))*wetk*1.5+vec3(.05,.42,.1)*wetk;');
+  const ashMat = doomed('ash',
+    'float go=vGo=instanceColor.x; float c1=clamp((go-.45)/.55,0.,1.); float lag=dn(wq.xyz*4.); float k=clamp(c1*1.8-lag*.8,0.,1.); wq.xyz+=vec3(.9*k*k,.5*k*k-.35*c1*c1*wq.y*(1.-k),.35*k*k)*big*(.5+lag);',
+    'float dq=dn(vOb*11.); float ch=smoothstep(.12,.5,vGo); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.028,.026,.03)*(.6+dq),ch); float gone=clamp((vGo-.45)/.55,0.,1.)*1.15; if(dq<gone-.08) discard; vec3 doomGlow=mix(vec3(.1,1.1,.25)*(1.-ch),vec3(1.1,.25,2.2)*(1.-smoothstep(0.,.13,dq-gone+.08))*step(.02,gone),step(.3,vGo));');
+  for (const m of [meltMat, ashMat]) { const was = m.onBeforeCompile; m.onBeforeCompile = s => { was(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=doomGlow;'); }; }
+  const melting = troupe(MD.raider, 70, meltMat), meltCrabs = troupe(MD.crab, 20, meltMat), bones = troupe(MD.skeleton, 70, ashMat);
+  const troupes = [melting, meltCrabs, bones, ...Object.values(heroes), blues, reds, crabs, chiefs, pale, paleB, golds];
 
   function swarm(geo, mat, n0, shadow, tint) {
     const m = new T.InstancedMesh(geo, mat, n0); m.frustumCulled = false; m.count = 0; m.castShadow = !!shadow; m.receiveShadow = !!shadow; m.setColorAt(0, C(0xffffff)); scene.add(m); let n = 0;
     return { mesh: m, begin() { n = 0; }, add(x, y, z, sx, sy, sz, rx, ry, rz, col, k) { if (n >= n0) return; E.set(rx || 0, ry || 0, rz || 0); Q.setFromEuler(E); M.compose(P.set(x, y, z), Q, Z.set(sx, sy, sz)); m.setMatrixAt(n, M); K.copy(col || COL.white); if (k) K.multiplyScalar(k); m.setColorAt(n, K); n++; }, end() { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } };
   }
-  const COL = { bolt: C(0x3fd2ff), flash: C(0xff9a2a), spark: C(0xffc04a), red: C(0xe01d14), blue: C(0x2a9cff), gold: C(0xffb21c), wood: C(0x8a5426), white: C(0xffffff), stone: C(0x9a9a96), purple: C(0x9a2a72), iron: C(0x14161c), green: C(0x3fe07a), sky: C(0x9fd0ff) };
+  const COL = { bolt: C(0x3fd2ff), flash: C(0xff9a2a), spark: C(0xffc04a), red: C(0xe01d14), blue: C(0x2a9cff), gold: C(0xffb21c), wood: C(0x8a5426), white: C(0xffffff), stone: C(0x9a9a96), purple: C(0x9a2a72), iron: C(0x14161c), ash: C(0x2b292c), fel: C(0x3dff6e), hex: C(0xa23dff), green: C(0x3fe07a), sky: C(0x9fd0ff) };
   const vmat = skin({}), glowMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
   const coins = swarm(MD.coin, vmat, 160, true), bolts = swarm(MD.ball(1, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff }), 420), glows = swarm(MD.ball(1, 14, 10), glowMat, 90);
-  const bits = swarm(new T.DodecahedronGeometry(0.6), real({ roughness: 0.7 }, { key: 'bits' }), 280), plates = swarm(MD.plate, vmat, 24, true), kegs = swarm(MD.keg, vmat, 14, true), spears = swarm(MD.spear, vmat, 40, true);
+  const bits = swarm(new T.DodecahedronGeometry(0.6), real({ roughness: 0.9 }, { key: 'bits' }), 460), plates = swarm(MD.plate, vmat, 24, true), kegs = swarm(MD.keg, vmat, 14, true), spears = swarm(MD.spear, vmat, 40, true);
   const swarms = [coins, bolts, glows, bits, plates, kegs, spears];
   // soft round smoke and spark sprites
   const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(255,255,255,.85)'); q.addColorStop(0.5, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
@@ -192,6 +208,10 @@
   const MARK_F = 'varying vec2 vU; uniform vec3 uC; uniform float uK,uT,uR; void main(){ vec2 p=vU*2.-1.; float a; if(uR>.5){ float r=length(p); if(r>1.) discard; a=.22+.5*step(r,uK)+smoothstep(.86,.97,r)*.9; } else { float e=max(abs(p.x),0.); float st=step(.5,fract((p.x*uR*0.+vU.y*9.+vU.x*1.6)-uT*1.4)); a=.2+.16*st+.42*step(1.-vU.y,uK)+smoothstep(.93,.99,e)*.9; } gl_FragColor=vec4(uC*(.7+.3*sin(uT*20.)),a*.62); }';
   const marks = Array.from({ length: 14 }, () => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: MARK_F, uniforms: { uC: { value: new T.Vector3(2.3, 0.1, 0.05) }, uK: { value: 0 }, uT: U.uTime, uR: { value: 0 } }, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.visible = false; m.renderOrder = 1; scene.add(m); return m; });
   const ring = new T.Mesh(new T.CylinderGeometry(1, 1.04, 1, 56, 1, true), new T.ShaderMaterial({ vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 vU; uniform float uA; void main(){ gl_FragColor=vec4(vec3(.5,2.6,4.)*uA,pow(1.-vU.y,1.6)*uA); }', uniforms: { uA: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })); ring.visible = false; scene.add(ring);
+
+  // the Blast itself: two layers of the wall, and the circle that calls it
+  const HEXLIFE = 1.35, hexes = [0, 1].map(i => { const m = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 72, 1, true, Math.PI / 2, Math.PI), new T.ShaderMaterial({ vertexShader: G.HEX_V, fragmentShader: G.HEX_F, uniforms: Object.assign({}, U, { uR: { value: 1 }, uA: { value: 0 }, uSeed: { value: i } }), transparent: true, depthWrite: false, side: T.DoubleSide })); m.visible = false; m.frustumCulled = false; m.renderOrder = 4 + i; scene.add(m); return m; });
+  const rune = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: G.HEX_V, fragmentShader: G.RUNE_F, uniforms: Object.assign({}, U, { uA: { value: 0 }, uK: { value: 0 } }), transparent: true, depthWrite: false })); rune.rotation.x = -Math.PI / 2; rune.position.y = 0.05; rune.visible = false; rune.renderOrder = 1; scene.add(rune);
 
   /* ---------- text ---------- */
   const FONT = "'Lilita One','Arial Rounded MT Bold',sans-serif";
@@ -242,7 +262,7 @@
     scene.add(g); props.set(o.id, g); return g;
   }
   function drop(id) { const g = props.get(id); if (!g) return; scene.remove(g); g.traverse(m => { if (m.free) m.free(); }); if (g.panel) { g.panel.geometry.dispose(); g.glass.dispose(); } if (g.own) for (const q of g.own) q.dispose(); props.delete(id); }
-  function clear() { for (const id of [...props.keys()]) drop(id); dolls.length = chips.length = booms.length = lines.length = 0; ringT = 9; lampT = 9; for (const f of [...floats, ...puffs]) { f.visible = false; f.t = 9; } }
+  function clear() { for (const id of [...props.keys()]) drop(id); dolls.length = chips.length = booms.length = lines.length = doom.length = piles.length = 0; ringT = hexT = 9; lampT = 9; for (const f of [...floats, ...puffs]) { f.visible = false; f.t = 9; } }
 
   /* ---------- the big bosses ---------- */
   const wagon = new T.Group(), wheels = []; { const h = new T.Mesh(MD.wagonHull, vmat); h.castShadow = h.receiveShadow = true; wagon.add(h); wagon.tur = new T.Mesh(MD.turret, vmat); wagon.tur.position.y = 2.7; wagon.tur.castShadow = true; wagon.add(wagon.tur); for (const x of [-2.45, 2.45]) for (const z of [-1.15, 1.15]) { const w = new T.Mesh(MD.wagonWheel, vmat); w.position.set(x, 1.05, z); w.castShadow = true; wagon.add(w); wheels.push(w); } wagon.visible = false; scene.add(wagon); }
@@ -287,16 +307,20 @@
   function vmatGlow(g, h) { flesh.emissive.setRGB(h * 0.12, h * 0.08, h * 0.1); }
 
   /* ---------- effects ---------- */
+  const doom = [], piles = []; let hexT = 9, hexX = 0;
   const dolls = [], chips = [], booms = []; let blockT = -1, shake = 0, ringT = 9, ringX = 0, lampT = 9, lampP = 1, lampX = 0, lampD = 0, flashAt = 0;
   function toss(x, d, size, kind, hard) { if (dolls.length > 50) dolls.shift(); dolls.push({ x, d, y: 0.2, s: size, kind, vx: (Math.random() - 0.5) * 5, vy: 5 + Math.random() * 3, vd: hard ? 4 + Math.random() * 6 : -3, r: 0, w: 5 + Math.random() * 7, yaw: Math.random() * 6, t: 0 }); }
+  // ash drifts up and away instead of falling
+  function ash(x, y, d, n, size) { for (let i = 0; i < n; i++) { if (chips.length > 330) chips.shift(); const ember = Math.random() < 0.22; chips.push({ x: x + (Math.random() - 0.5) * 0.6 * size, y: y * Math.random() + 0.15, d: d + (Math.random() - 0.5) * 0.5 * size, vx: 0.8 + Math.random() * 1.9, vd: -0.4 - Math.random(), vy: 0.7 + Math.random() * 1.9, s: (ember ? 0.05 : 0.1) * (0.5 + Math.random()) * Math.sqrt(size), t: 0, life: 0.8 + Math.random() * 1.1, col: ember ? (Math.random() < 0.5 ? COL.hex : COL.fel) : COL.ash, hot: ember ? 5 : 0, r: Math.random() * 6, g: -0.5 }); } }
   function burst(x, y, d, n, col, sp = 5, sz = 0.16, hot = 0) { for (let i = 0; i < n; i++) { if (chips.length > 260) chips.shift(); const a = Math.random() * 6.28, q = Math.random() * sp; chips.push({ x, y, d, vx: Math.cos(a) * q, vd: Math.sin(a) * q, vy: 2 + Math.random() * sp, s: sz * (0.5 + Math.random()), t: 0, life: 0.35 + Math.random() * 0.5, col, hot, r: Math.random() * 6 }); } }
   const glare = (x, d, p, r, gg, b) => { lampT = 0; lampP = p; lampX = x; lampD = d; U.uLampCol.value.set(r, gg, b); lamp.color.setRGB(r, gg, b); };
   function effect(e) {
     switch (e.e) {
       case 'hit': if (e.type === 4) { if (Math.random() < 0.35) burst(e.x, 1.05, e.d, 1, COL.bolt, 2, 0.07, 5); } else burst(e.x, 1.05, e.d - 0.2, 2, COL.spark, 3.4, 0.07, 6); break;
-      case 'foeDown': toss(e.x, e.d, e.kind === 'boss' ? 0.01 : e.size, e.kind === 'crab' ? 'crab' : 'red', true); burst(e.x, 1, e.d, e.kind === 'boss' ? 60 : e.kind === 'gold' ? 9 : 5, e.kind === 'gold' ? COL.gold : COL.red, e.kind === 'boss' ? 11 : 5, e.kind === 'boss' ? 0.4 : 0.16); puff(e.x, 0.8, e.d, 1.1 * e.size ** 0.7, COL.stone, 0.45, 1.2, 1.2); if (e.kind === 'boss') { shake = 1; glare(e.x, e.d - 2, 9, 1, 0.6, 0.25); for (let i = 0; i < 9; i++) { booms.push({ x: e.x + (Math.random() - 0.5) * 5, d: e.d + (Math.random() - 0.5) * 4, y: 1 + Math.random() * 4, t: -i * 0.09, k: 1.4 }); puff(e.x + (Math.random() - 0.5) * 6, 1 + Math.random() * 4, e.d, 5, COL.stone, 1.6, 2, 0.8); } } break;
+      case 'foeDown': if (e.hex && e.kind !== 'boss') { if (doom.length > 68) doom.shift(); doom.push({ x: e.x, d: e.d, s: e.size, crab: e.kind === 'crab', ph: e.ph || 0, t: -Math.random() * 0.07, yaw: Math.PI + (Math.random() - 0.5) * 0.4, a: Math.random() }); burst(e.x, 1, e.d, 4, COL.fel, 4, 0.08, 5); break; } toss(e.x, e.d, e.kind === 'boss' ? 0.01 : e.size, e.kind === 'crab' ? 'crab' : 'red', true); burst(e.x, 1, e.d, e.kind === 'boss' ? 60 : e.kind === 'gold' ? 9 : 5, e.kind === 'gold' ? COL.gold : COL.red, e.kind === 'boss' ? 11 : 5, e.kind === 'boss' ? 0.4 : 0.16); puff(e.x, 0.8, e.d, 1.1 * e.size ** 0.7, COL.stone, 0.45, 1.2, 1.2); if (e.kind === 'boss') { shake = 1; if (e.hex) for (let i = 0; i < 6; i++) { ash(e.x + (Math.random() - 0.5) * 4, 5, e.d - 1, 14, 3.2); puff(e.x + (Math.random() - 0.5) * 5, 1 + Math.random() * 4, e.d - 1, 4, i % 2 ? COL.fel : COL.ash, 1.8, 2.2, 0.7); } glare(e.x, e.d - 2, 9, 1, 0.6, 0.25); for (let i = 0; i < 9; i++) { booms.push({ x: e.x + (Math.random() - 0.5) * 5, d: e.d + (Math.random() - 0.5) * 4, y: 1 + Math.random() * 4, t: -i * 0.09, k: 1.4 }); puff(e.x + (Math.random() - 0.5) * 6, 1 + Math.random() * 4, e.d, 5, COL.stone, 1.6, 2, 0.8); } } break;
       case 'manDown': toss(e.x, e.d, 1, 'blue', false); burst(e.x, 1, e.d, 4, COL.blue); shake = Math.max(shake, 0.14); break;
-      case 'pay': floater('+' + e.n, e.x, e.y + 0.5, e.d, e.n >= 50 ? '#ffe04a' : '#ffffff', e.n >= 50 ? 1.35 : 0.95); break;
+      case 'reaped': floater('+' + e.n, e.x * 0.5, 4.6, 9, '#8dffa9', e.kills > 5 ? 3 : 2.2); break;
+      case 'pay': if (!e.hex) floater('+' + e.n, e.x, e.y + 0.5, e.d, e.n >= 50 ? '#ffe04a' : '#ffffff', e.n >= 50 ? 1.35 : 0.95); break;
       case 'coin': burst(e.x, 1, e.d, 3, COL.gold, 3, 0.08, 3); break;
       case 'open': burst(e.x, 1.1, e.d, 26, COL.bolt, 7, 0.12, 4); glare(e.x, e.d - 1, 2.4, 0.3, 0.8, 1); break;
       case 'gate': floater(e.mul ? 'x' + e.mul : (e.v > 0 ? '+' : '') + e.v, e.x, 3, 1, e.gold ? '#ffe04a' : e.v > 0 ? '#7fe3ff' : '#ff6a5e', 2.2); burst(e.x, 1.2, 0, 24, e.gold ? COL.gold : e.v > 0 ? COL.bolt : COL.red, 7, 0.14, 3); glare(e.x, 0, 2.2, ...(e.v > 0 ? [0.3, 0.8, 1] : [1, 0.2, 0.1])); break;
@@ -305,7 +329,8 @@
       case 'smash': shake = 0.75; for (const z of e.zones || []) { if (z.r) { booms.push({ x: z.x, d: z.d, y: 0.7, t: 0, k: 0.9 }); burst(z.x, 0.3, z.d, 14, COL.stone, 7, 0.26); puff(z.x, 0.6, z.d, 2.6, COL.stone, 0.8); glare(z.x, z.d, 4, 1, 0.55, 0.2); } else { const a = Math.max(z.x0, -4.8), b = Math.min(z.x1, 4.8); for (let i = 0; i < 6; i++) { const x = a + (b - a) * Math.random(), d = i * 2 - 3; burst(x, 0.2, d, 5, COL.stone, 6, 0.24); puff(x, 0.4, d, 2.2, COL.stone, 0.75); } } } break;
       case 'boom': shake = Math.max(shake, 0.4); burst(e.x, 0.9, e.d, 26, COL.flash, 10, 0.13, 7); burst(e.x, 0.9, e.d, 12, COL.wood, 6, 0.24); booms.push({ x: e.x, d: e.d, y: 0.9, t: 0, k: 1 }); puff(e.x, 1.2, e.d, 3.4, COL.stone, 1, 1.8, 0.45); glare(e.x, e.d, 6, 1, 0.55, 0.2); break;
       case 'thud': burst(e.x, 0.2, e.d, 6, COL.stone, 4, 0.14); puff(e.x, 0.3, e.d, 1.2, COL.stone, 0.45); break;
-      case 'blast': shake = 0.5; ringT = 0; ringX = e.x; glare(e.x, 3, 7, 0.35, 0.85, 1); break;
+      case 'blast': shake = 0.7; hexT = 0; hexX = e.x; glare(e.x, 3, 7, 0.25, 1, 0.4); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28; chips.push({ x: e.x + Math.cos(a) * 3.4, y: 0.1, d: Math.sin(a) * 3.4, vx: -Math.cos(a) * 1.5, vd: -Math.sin(a) * 1.5, vy: 3 + Math.random() * 4, s: 0.09, t: 0, life: 0.7 + Math.random() * 0.5, col: i % 2 ? COL.fel : COL.hex, hot: 6, r: i, g: -2 }); } break;
+      case 'scorch': burst(e.x, 1.1 * e.size * (e.boss ? 0.5 : 1), e.d - 0.4, e.boss ? 40 : 8, COL.fel, e.boss ? 10 : 5, e.boss ? 0.2 : 0.09, 5); if (e.boss) { shake = 0.8; glare(e.x, e.d - 3, 8, 0.3, 1, 0.45); puff(e.x, 3, e.d - 1, 6, COL.fel, 0.8, 1.5, 0.35); } break;
       case 'phase': shake = 0.8; burst(e.x, 3, e.d, 50, COL.gold, 10, 0.3, 1.5); glare(e.x, e.d - 3, 6, 1, 0.8, 0.4); floater('Stunned!', e.x, 6.4, e.d - 2, '#ffe04a', 2.4); break;
       case 'bossIn': shake = 0.9; for (let i = -2; i < 3; i++) puff(i * 2, 0.6, e.d - 2, 3.4, COL.stone, 1); break;
       case 'strike': { flash = 1; shake = Math.max(shake, 0.4); const p = [[e.x + 1.5, 17, -e.d - 3]]; for (let i = 1; i < 9; i++) p.push([e.x + (i < 8 ? (Math.random() - 0.5) * 1.7 : 0) + (1.5 * (8 - i)) / 8, 17 - i * 2.1, -e.d - 3 * (8 - i) / 8 + (i < 8 ? (Math.random() - 0.5) : 0)]); lines.push({ p, t: 0, life: 0.3, w: 0.24, col: COL.sky, k: 14 }); burst(e.x, 0.3, e.d, 18, COL.bolt, 8, 0.1, 7); glare(e.x, e.d, 6, 0.5, 0.75, 1); break; }
@@ -392,11 +417,24 @@
       const o = dolls[i]; o.t += dt; o.vy -= 17 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.d += (o.vd - back) * dt; o.r += o.w * dt; if (o.y < 0 && o.vy < 0) { o.y = 0; o.vy *= -0.3; o.vx *= 0.5; o.vd *= 0.5; o.w *= 0.4; }
       const s = o.s * Math.min(1, (0.95 - o.t) / 0.25); if (s <= 0) { dolls.splice(i, 1); continue; } (o.kind === 'blue' ? paleB : o.kind === 'crab' ? crabs : pale).add({ x: o.x, y: o.y + 0.5 * o.s, z: -o.d, s, yaw: o.yaw, lean: o.r, arms: 2.2, spread: 0.9, step: 1, stride: 1 }); file(o.x, -o.d, s, o.y, 0.8, 1, 3);
     }
-    for (let i = chips.length - 1; i >= 0; i--) { const o = chips[i]; o.t += dt; if (o.t > o.life) { chips.splice(i, 1); continue; } o.vy -= 14 * dt; o.x += o.vx * dt; o.y = Math.max(0.05, o.y + o.vy * dt); o.d += (o.vd - back) * dt; const s = o.s * (1 - o.t / o.life); (o.hot ? bolts : bits).add(o.x, o.y, -o.d, s, s, s, o.r + o.t * 9, o.r, 0, o.col, o.hot || 1); }
+    for (let i = chips.length - 1; i >= 0; i--) { const o = chips[i]; o.t += dt; if (o.t > o.life) { chips.splice(i, 1); continue; } o.vy -= (o.g === undefined ? 14 : o.g) * dt; o.x += o.vx * dt; o.y = Math.max(0.05, o.y + o.vy * dt); o.d += (o.vd - back) * dt; const s = o.s * (1 - o.t / o.life); (o.hot ? bolts : bits).add(o.x, o.y, -o.d, s, s, s, o.r + o.t * 9, o.r, 0, o.col, o.hot || 1); }
     for (const f of floats) if (f.visible) { f.t += dt; f.position.y += dt * 1.7; f.position.z += back * dt; const k = f.t / 0.8; if (k >= 1) { f.visible = false; continue; } const p = f.size * (k < 0.15 ? 0.5 + k * 4 : 1.1) * 1.25 * (1 + Math.max(0, -f.position.z) * 0.035); f.scale.set(p * 1.33, p * 0.5, 1); f.material.opacity = k > 0.6 ? (1 - k) / 0.4 : 1; }
     for (const f of puffs) if (f.visible) { f.t += dt; const k = f.t / f.life; if (k >= 1) { f.visible = false; continue; } f.position.y += dt * f.up; f.position.z += back * dt; f.scale.setScalar(f.size * (0.45 + 0.9 * Math.sqrt(k))); f.material.opacity = 0.62 * (1 - k); }
     for (let i = booms.length - 1; i >= 0; i--) { const o = booms[i]; o.t += dt; if (o.t < 0) continue; if (o.t > 0.34) { booms.splice(i, 1); continue; } o.d -= back * dt; const k = o.t / 0.34, s = o.k * (0.5 + 2.1 * Math.sqrt(k)); glows.add(o.x, o.y, -o.d, s, s * 0.85, s, 0, 0, 0, COL.flash, 5 * (1 - k) ** 2); glows.add(o.x, o.y, -o.d, s * 0.55, s * 0.5, s * 0.55, 0, 0, 0, COL.white, 7 * (1 - k) ** 3); }
     for (let i = lines.length - 1; i >= 0; i--) { const o = lines[i]; o.t += dt; if (o.t > o.life) { lines.splice(i, 1); continue; } const k = 1 - o.t / o.life; for (let j = 1; j < o.p.length; j++) { const a = o.p[j - 1], b = o.p[j]; seg(a[0], a[1], a[2], b[0], b[1], b[2], o.w * k, o.col, o.k * k); } }
+    for (let i = doom.length - 1; i >= 0; i--) {
+      const o = doom[i], was = o.t; o.t += dt; o.d -= back * dt; if (o.t > 1.7 || o.d < -9) { doom.splice(i, 1); continue; }
+      const q = Math.max(0, o.t), go = Math.min(1, q / 0.85), dry = Math.min(1, Math.max(0, (q - 0.5) / 1.15)), shiver = Math.sin(q * 60 + o.ph) * 0.05 * (1 - go), pose = { x: o.x + shiver, z: -o.d, s: o.s, yaw: o.yaw, lean: 0.14 * Math.min(1, q * 4), step: o.ph, stride: 0.55, arms: 0.9 + 1.7 * Math.min(1, q * 5), spread: 0.35 + o.a * 0.4 };
+      if (go < 1) (o.crab ? meltCrabs : melting).add(Object.assign({ go }, pose)); if (!o.crab && q > 0.05 && dry < 1) bones.add(Object.assign({}, pose, { go: dry, x: o.x }));
+      if (dry < 0.8) file(o.x, -o.d, o.s * (o.crab ? 1 - go * 0.8 : 1), 0, 0.4, -1, 3);
+      if (was < 1.12 && o.t >= 1.12) { ash(o.x, 1.5 * o.s, o.d, 9, o.s); piles.push({ x: o.x, d: o.d, s: o.s, t: 0, r: o.a * 6 }); if (piles.length > 60) piles.shift(); } else if (was < 0.25 && o.t >= 0.25) ash(o.x, 1.6 * o.s, o.d, 2, o.s);
+    }
+    for (let i = piles.length - 1; i >= 0; i--) { const o = piles[i]; o.t += dt; o.d -= back * dt; if (o.t > 4 || o.d < -9) { piles.splice(i, 1); continue; } const k = Math.min(1, o.t * 3) * Math.min(1, (4 - o.t)); bits.add(o.x, 0.03, -o.d, 0.62 * o.s * k, 0.14 * o.s * k, 0.5 * o.s * k, 0, o.r, 0, COL.ash); }
+    hexT += dt; { const on = hexT < HEXLIFE, R = 1 + hexT * 25, fade = on ? Math.min(1, hexT * 9) * Math.min(1, (HEXLIFE - hexT) / 0.4) : 0;
+      hexes.forEach((m, i) => { m.visible = on && (!i || tier < 2); if (!m.visible) return; const r = Math.max(0.6, R - i * 1.5), hgt = (5.2 - i * 1.2) * Math.min(1, 0.25 + hexT * 2.4); m.scale.set(r, hgt, r); m.position.set(hexX, hgt / 2 - 0.05, 0.6); m.material.uniforms.uR.value = r; m.material.uniforms.uA.value = fade * (i ? 0.7 : 1); });
+      rune.visible = hexT < 1.1; if (rune.visible) { const g0 = g ? g.x : hexX; rune.scale.setScalar(9.5); rune.position.set(g0, 0.05, 0); rune.material.uniforms.uK.value = Math.min(1, hexT * 5); rune.material.uniforms.uA.value = Math.min(1, (1.1 - hexT) / 0.5); }
+      const burn = hexT < 2.4 ? Math.min(1, hexT * 8) * Math.min(1, (2.4 - hexT) / 1.1) : 0; U.uHex.value.set(hexX, Math.min(34, R), burn, 0); const dim = hexT < 1.7 ? Math.min(1, hexT * 7) * Math.min(1, (1.7 - hexT) / 0.7) : 0; final.uniforms.uTint.value.set(1.02 - 0.42 * dim, 1 - 0.2 * dim, 0.985 - 0.3 * dim);
+      if (on && hexT > 0.05) { lampT = 0; lampP = 5.5 * fade; lampX = hexX; lampD = Math.min(R, 22); U.uLampCol.value.set(0.25, 1, 0.4); lamp.color.setRGB(0.25, 1, 0.4); } }
     ringT += dt; ring.visible = ringT < 0.6; if (ring.visible) { const q = 1 + ringT * 42; ring.scale.set(q, 2.2, q); ring.position.set(ringX, 1.1, 0); ring.material.uniforms.uA.value = 1 - ringT / 0.6; }
     lampT += dt; lampD -= back * dt; const lp = lampT < 0.5 ? lampP * (1 - lampT / 0.5) ** 2 : 0; U.uLamp.value.set(lampX, 1.7, -lampD, lp); lamp.position.set(lampX, 1.9, -lampD); lamp.intensity = lp * 14;
     if (g) { let front = 0; for (const m of g.men) front = Math.max(front, m.d); U.uMuzzle.value.set(g.x, 1.4 + Math.sqrt(g.men.length) * 0.34, -front - 1.4, mz * Math.min(0.75, 0.12 + g.men.length * 0.02)); muzzle.position.set(g.x, 1.6, -front - 1.2); muzzle.intensity = mz * 5; } else { U.uMuzzle.value.w = 0; muzzle.intensity = 0; }
@@ -437,7 +475,7 @@
     sun.castShadow = q.shadow > 0; if (q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } resize(); seen = slow = 0; warm = 1.5;
   }
   function tune(dt) {
-    if (!auto || dt <= 0) return; if (warm > 0) { warm -= dt; return; } seen += dt; if (dt > 1 / 46) slow += dt;
+    if (!auto || dt <= 0 || hexT < HEXLIFE) return; if (warm > 0) { warm -= dt; return; } seen += dt; if (dt > 1 / 46) slow += dt;
     if (seen > 1.8) { if (slow / seen > 0.4 && tier < 3) { setTier(tier + 1); if (window.View.onTier) window.View.onTier(tier); } else seen = slow = 0; }
   }
   addEventListener('resize', resize); setTier(0); warm = 3; mood(false);

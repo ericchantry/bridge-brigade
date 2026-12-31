@@ -63,17 +63,26 @@
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
   }
+  let noise = null;
+  function hiss(len, vol, f0, f1, at = 0) {                                  // filtered noise: sizzling and rushing air
+    if (!ac || !save.sound) return; if (!noise) { noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const a = noise.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+    const t = ac.currentTime + at, s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; q.type = 'bandpass'; q.Q.value = 1.1; q.frequency.setValueAtTime(f0, t); q.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(vol, t + len * 0.18); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(q).connect(g).connect(out); s.start(t); s.stop(t + len + 0.02);
+  }
   const tune = (notes, gap, vol = 0.16) => notes.forEach((n, i) => tone(n, n, 0.2, vol, 'triangle', i * gap));
   function hear(e) {
     const now = performance.now();
-    if (e.e === 'foeDown') { if (e.kind === 'boss') { tone(200, 40, 0.7, 0.4, 'sawtooth'); } else if (now - lastPop > 45) { lastPop = now; tone(330 + Math.random() * 120, 90, 0.1, 0.13); } }
+    if (e.e === 'foeDown') { if (e.hex && e.kind !== 'boss') { if (now - lastPop > 70) { lastPop = now; hiss(0.7, 0.1, 5200, 700, 0.12); tone(150 + Math.random() * 60, 45, 0.4, 0.07, 'sawtooth'); } } else if (e.kind === 'boss') { tone(200, 40, 0.7, 0.4, 'sawtooth'); } else if (now - lastPop > 45) { lastPop = now; tone(330 + Math.random() * 120, 90, 0.1, 0.13); } }
     else if (e.e === 'manDown') tone(260, 80, 0.16, 0.14, 'sawtooth');
     else if (e.e === 'coin') tone(1150 + Math.min(20, game.streak % 15) * 35, 1500, 0.08, 0.09, 'triangle');
     else if (e.e === 'gate') e.v > 0 ? tune(e.mul ? [520, 660, 880, 1320] : [520, 660, 880], 0.06) : tune([300, 220, 150], 0.07);
     else if (e.e === 'crate') { tone(160, 50, 0.25, 0.3, 'sawtooth'); if (e.reward) tune([660, 990], 0.08); }
     else if (e.e === 'smash' || e.e === 'bump') tone(110, 35, 0.3, 0.4, 'sawtooth');
     else if (e.e === 'boom') { tone(150, 30, 0.45, 0.45, 'sawtooth'); buzz(30); }
-    else if (e.e === 'blast') { tone(900, 60, 0.5, 0.35, 'sawtooth'); buzz([20, 30, 50]); }
+    else if (e.e === 'blast') {                                             // a growl from below, a wrong chord above, then the hiss
+      tone(62, 24, 1.7, 0.55, 'sawtooth'); tone(65.5, 26, 1.7, 0.45, 'sawtooth'); tone(48, 190, 0.5, 0.3, 'square');
+      [207, 220, 293, 311, 440].forEach((f, i) => { tone(f, f * 0.94, 1.5, 0.05, 'sine', 0.05 + i * 0.03); tone(f * 1.012, f * 0.9, 1.5, 0.04, 'triangle', 0.08 + i * 0.03); }); hiss(1.5, 0.22, 900, 4200, 0.08); buzz([30, 30, 60, 30, 120]);
+    }
     else if (e.e === 'charged') tune([660, 880, 1100], 0.07, 0.12);
     else if (e.e === 'block') tone(1400, 900, 0.07, 0.1, 'triangle');
     else if (e.e === 'warn') { tone(480, 480, 0.12, 0.16); tone(480, 480, 0.12, 0.16, 'square', 0.18); }
@@ -137,7 +146,7 @@
     men: '<path d="M7 29a18 18 0 0 1 36 0z" fill="#3fb4ff"/><path d="M22 11h6v18h-6z" fill="#fff"/><path d="M4 29h42v6H4z" fill="#0f6fd6"/>',
     dmg: '<path d="M25 3l6 12 13 2-9.500 9 2.300 13L25 33l-11.800 6 2.300-13L6 17l13-2z" fill="#ff5a4a"/><circle cx="25" cy="23" r="5.500" fill="#fff"/>',
     rate: '<path d="M6 7l14 16L6 39h10l14-16L16 7z" fill="#ffd23c"/><path d="M22 7l14 16-14 16h10l14-16L32 7z" fill="#ff9d1c"/>',
-    blast: '<circle cx="25" cy="23" r="18" fill="none" stroke="#9ff4ff" stroke-width="5"/><circle cx="25" cy="23" r="9" fill="#ffd23c"/>',
+    blast: '<path d="M3 23C12 8 38 8 47 23 38 38 12 38 3 23z" fill="#b6ffcb"/><circle cx="25" cy="23" r="10.500" fill="#7a2be0"/><ellipse cx="25" cy="23" rx="3" ry="8" fill="#10203a" stroke="none"/>',
     armor: '<path d="M25 3l17 6v13c0 10-8 17-17 21C16 39 8 32 8 22V9z" fill="#dcefff"/><path d="M25 9l11 4v9c0 7-5 11-11 14z" fill="#3fb4ff"/>',
     bounty: '<path d="M18 5h14l-4 8c10 4 15 12 15 19 0 7-6 9-18 9S7 39 7 32c0-7 5-15 15-19z" fill="#ffb81c"/><path d="M19 12h12v4H19z" fill="#c96b00"/><circle cx="25" cy="28" r="7" fill="#fff0a8"/>'
   };
@@ -214,7 +223,7 @@
   /* ---------- one-line lessons, the first time something new shows up ---------- */
   const LESSON = {
     bomber: ['Bomber!', 'Shoot it inside the crowd to blow them all up.'], guard: ['Shield guards!', 'Slow and tough. Start shooting early.'], thrower: ['Spear throwers!', 'Step out of the red circles.'], open: ['Blue wall!', 'Your shots go through it and still raise it.'], brute: ['Brute!', 'Bring it down before it reaches you.'],
-    slider: ['Sliding gate!', 'Line up with it before you get there.'], mul: ['Double gate!', 'Break the barrels, then run through.'], blast: ['Blast is full!', 'Tap the star button to hit every raider ahead.'], warn: ['Red ground!', 'Move off it before the blow lands.']
+    slider: ['Sliding gate!', 'Line up with it before you get there.'], mul: ['Double gate!', 'Break the barrels, then run through.'], blast: ['Blast is full!', 'Tap the eye to unleash it on every raider ahead.'], warn: ['Red ground!', 'Move off it before the blow lands.']
   };
   let noteT = 0;
   function teach(k) { if (!LESSON[k] || save.seen[k] || performance.now() < noteT) return; save.seen = Object.assign({}, save.seen, { [k]: 1 }); const [a, b] = LESSON[k]; $('note').innerHTML = `<b>${a}</b>${b}`; $('note').style.opacity = 1; noteT = performance.now() + 3400; }

@@ -127,7 +127,7 @@ vec3 mirror(vec3 p,vec3 rd){
 
   const ROAD_V = `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
   const ROAD_F = SKY + BRIDGE + TRACE + `
-varying vec3 vW; uniform sampler2D uTex, uNrm; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uMuzzle; uniform float uWet; uniform vec4 uHole[4]; uniform int uHoleN;
+varying vec3 vW; uniform sampler2D uTex, uNrm; uniform vec4 uLamp; uniform vec3 uLampCol; uniform vec4 uMuzzle; uniform float uWet; uniform vec4 uHole[4]; uniform int uHoleN; uniform vec4 uHex;
 void main(){
   vec2 hw=vec2(vW.x,vW.z-uScroll); float rim=0.;                          // broken edges where the road fell away
   if(uHoleN>0){ float he=(vnoise(hw*1.3)-.5)*1.1+(vnoise(hw*4.)-.5)*.45;
@@ -153,6 +153,9 @@ void main(){
   if(uPlace>.5&&uPlace<1.5){ float sn=smoothstep(.44,.62,fbm(w*.4+2.)*.75+(ax-2.2)*.12+.1*(nr.b-.6)); alb=mix(alb,vec3(.8,.86,.95),sn); rough=mix(rough,.85,sn); wet*=1.-sn; n2=mix(n2,(vec2(vnoise(w*6.),vnoise(w*6.+5.))-.5)*.5,sn); }
   else if(uPlace>1.5&&uPlace<2.5){ alb*=vec3(.62,.55,.53); float ck=smoothstep(.03,.0,abs(fbm(w*.55+3.)-.5))*smoothstep(.44,.6,mid); glow=vec3(5.,.95,.08)*ck*(.7+.3*sin(uTime*2.+w.y)); alb*=1.-ck*.8; }
   else if(uPlace>2.5){ alb*=.62; glow=(ax>4.?vec3(2.4,.12,1.5):vec3(.08,1.3,2.))*clamp(line,0.,1.)*.75; }
+  if(uHex.z>0.){ float r=length(vW.xz-vec2(uHex.x,0.)), in1=uHex.y-r;                  // the Blast leaves the road cracked and burning
+    if(in1>-1.5){ float tr=in1>0.?exp(-in1*.16):exp(in1*3.); float ck=pow(1.-abs(2.*vnoise(w*1.9+3.*mid)-1.),7.)*.55+.8*pow(1.-abs(2.*fbm(w*2.2)-1.),11.);
+      glow+=(mix(vec3(1.2,.1,2.4),vec3(.15,2.8,.5),smoothstep(.35,.65,mid))*ck*1.7+vec3(.1,.55,.2)*exp(-abs(in1)*.9))*tr*uHex.z; alb*=1.-.55*tr*uHex.z; } }
   alb*=1.-.8*rim; wet*=1.-rim;
   vec3 N=normalize(vec3(n2.x,1.,n2.y));
   float ndl=max(dot(N,uSun),0.), ndv=max(dot(N,V),.02);
@@ -239,6 +242,45 @@ void main(){
   gl_FragColor=vec4(fogIt(c,cameraPosition,vW),clamp(s+rim*.6+F*.2+uHit*.1,0.,1.));
 }`;
 
+  /* The Blast: a wall of living magic. Dark inside, veined with green and violet, tendrils along the
+     top, and eyes that open as it passes. uR is how far it has travelled, uA how solid it still is. */
+  const HEX_V = `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+  const SS = `
+float ss(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }          // like smoothstep, but safe when a > b
+float fb3(vec2 p){ float a=0.,w=.55; for(int i=0;i<3;i++){ a+=w*vnoise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; w*=.5; } return a; }
+`;
+  const HEX_F = SKY + SS + `
+varying vec2 vU; uniform float uR,uA,uSeed;
+void main(){
+  float arc=(vU.x-.5)*3.1416*uR+uSeed*17., v=vU.y, t=uTime;
+  float warp=fb3(vec2(arc*.35,v*1.6-t*1.1)+uSeed);
+  float ten=pow(vnoise(vec2(arc*.85+warp*1.3,t*.9+uSeed)),1.6), thin=pow(vnoise(vec2(arc*2.6-warp*2.,t*1.7)),3.);
+  float H=.3+.5*ten+.28*thin, body=ss(H,H-.22,v+(warp-.5)*.42); if(body*uA<.01) discard;
+  float n=fb3(vec2(arc*.6+warp*2.2,v*2.8-t*2.4)), vein=pow(1.-abs(2.*n-1.),9.), fine=pow(1.-abs(2.*fb3(vec2(arc*1.7-t*.5,v*5.-t*3.1+warp*3.))-1.),12.);
+  vec3 green=vec3(.22,2.9,.55), violet=vec3(1.25,.12,2.7), c=vec3(.018,.006,.035)+mix(violet,green,ss(.3,.7,warp+.25*(1.-v)))*(vein*1.5+fine*.9);
+  float edge=ss(H-.02,H-.2,v+(warp-.5)*.42); c+=mix(green,violet,ten)*(1.-edge)*1.1;                       // burning rim
+  c+=vec3(.5,3.6,1.1)*exp(-v*11.)*(.7+.6*vnoise(vec2(arc*3.,t*9.)));                                              // where it meets the road
+  float id=floor(arc/3.1), h=hash(vec2(id,uSeed*7.+3.)); vec2 e=vec2(fract(arc/3.1)-.5,(v-(.16+.2*h))*1.75);          // eyes
+  float open=ss(.1,.7,sin(t*2.6+h*30.)*.5+.75)*step(.3,h), sz=.1+.08*h, q=length(vec2(e.x/sz*.62,e.y/(sz*.62*open+.001)));
+  if(open>.05&&q<1.35){ float iris=ss(.62,.5,length(e)/sz*1.05), slit=ss(.16,.05,abs(e.x)/sz)*ss(.62,.4,abs(e.y)/sz); vec3 ey=mix(vec3(.9,1.15,.55),vec3(2.6,2.2,.12),iris); ey=mix(ey,vec3(.02,0.,.03),slit); c=mix(c,ey,ss(1.,.86,q)); c+=vec3(.6,2.4,.3)*ss(1.35,1.,q)*.35*ss(.9,1.,q); }
+  float ends=ss(0.,.09,vU.x)*ss(1.,.91,vU.x);
+  gl_FragColor=vec4(c,clamp(body*(.72+vein+fine),0.,.96)*uA*ends);
+}`;
+  // The summoning circle that opens under the squad.
+  const RUNE_F = SKY + SS + `
+varying vec2 vU; uniform float uA,uK;
+float ln(float d,float w){ return ss(w,w*.25,abs(d))+.35*exp(-abs(d)*34.); }
+void main(){
+  vec2 p=(vU-.5)*2.; float r=length(p); if(r>1.) discard; float a=atan(p.y,p.x), t=uTime;
+  float g=ln(r-.94,.012)+ln(r-.77,.009)+ln(r-.38,.009);
+  float s=(a+t*.9)/6.2832*18., id=floor(s); vec2 q=vec2(fract(s)-.5,(r-.855)/.07); float h=hash(vec2(id,4.));                     // glyphs
+  if(abs(q.y)<1.) for(int i=0;i<3;i++){ float hh=hash(vec2(id,float(i)*3.7)); vec2 u=q-vec2((hh-.5)*.4,(fract(hh*9.)-.5)*1.1); g+=(fract(hh*31.)>.5?ss(.07,.02,abs(u.x))*step(abs(u.y),.55):ss(.2,.06,abs(u.y))*step(abs(u.x),.24))*.8; }
+  float b=a-t*.6; for(int i=0;i<7;i++){ float a0=float(i)*.8976+0., a1=a0+.8976*3.; vec2 A=vec2(cos(a0),sin(a0))*.77,B=vec2(cos(a1),sin(a1))*.77, P=vec2(cos(b),sin(b))*r, ab=B-A; float k=clamp(dot(P-A,ab)/dot(ab,ab),0.,1.); g+=ln(length(P-A-ab*k),.008)*.75; }
+  g+=ss(.38,0.,r)*.25*(.5+.5*sin(r*60.-t*14.));
+  float sweep=ss(uK*1.25,uK*1.25-.3,r);
+  gl_FragColor=vec4(mix(vec3(.2,3.2,.6),vec3(1.5,.2,3.2),ss(.3,.95,r+.15*sin(a*7.+t*3.)))*g,clamp(g,0.,1.)*uA*sweep);
+}`;
+
   const QUAD_V = `varying vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
   const BRIGHT_F = `varying vec2 vU; uniform sampler2D tA; uniform vec2 uPx;
 void main(){ vec3 c=vec3(0); for(int i=0;i<4;i++){ vec2 o=vec2(i%2==0?-1.:1.,i<2?-1.:1.)*uPx; vec3 s=min(texture2D(tA,vU+o).rgb,vec3(24.)); float l=max(s.r,max(s.g,s.b)); c+=s*smoothstep(1.7,3.6,l); } gl_FragColor=vec4(c*.25,1.); }`;
@@ -251,5 +293,5 @@ void main(){ vec3 c=texture2D(tA,vU).rgb; if(uBloom>0.) c+=(texture2D(tB,vU).rgb
   vec2 q=vU-.5; c*=1.-dot(q,q)*.38; c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
   c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.; gl_FragColor=vec4(c,1.); }`;
 
-  window.GLSL = { GX, GZ, SLOTS, Z0, BOSS, GATES, SKY, BRIDGE, ROAD_V, ROAD_F, SEA_F, SKY_F, GLASS_V, GLASS_F, QUAD_V, BRIGHT_F, BLUR_F, FINAL_F };
+  window.GLSL = { HEX_V, HEX_F, RUNE_F, GX, GZ, SLOTS, Z0, BOSS, GATES, SKY, BRIDGE, ROAD_V, ROAD_F, SEA_F, SKY_F, GLASS_V, GLASS_F, QUAD_V, BRIGHT_F, BLUR_F, FINAL_F };
 })();
