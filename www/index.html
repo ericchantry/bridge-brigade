@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Bridge Brigade</title>
-<meta name="claude:search" content="A 3D phone game: drag a growing squad of blue toy troopers along a sea bridge while they fire automatically at red raiders. Shoot number gates to raise them before walking through, break barrels for faster fire, beat the boss. Set off a Blast and buy upgrades with coins before each level. Every fifth level is a boss battle against a chief, a kraken or a war wagon, then a one-minute gold rush. Pick a perk after each boss, rescue caged heroes, face storms, wind, fog and broken road, travel from sea to snow, lava and a neon city, and take a one-try daily challenge. A crowd runner, lane shooter or gate-math arcade game.">
+<meta name="claude:search" content="A 3D phone game: drag a growing squad of blue toy troopers along a sea bridge while they fire automatically at red raiders. Shoot number gates to raise them before walking through, break barrels for faster fire, beat the boss. Set off a Blast and buy upgrades with coins before each level. Every fifth level is a boss battle against a chief, a kraken or a war wagon, then a one-minute gold rush. March with one of twelve heroes from Norse, Egyptian, Greek and Native American stories (Thor, Anubis, Medusa, Raven, Freya, Sekhmet, Gluskabe, Athena, Odin, Sky Woman, Poseidon and Ra), level them up, and set off their signature move once a level. A new hero joins every ten levels. Pick a perk after each boss, rescue caged medics, snipers and guardians, face storms, wind, fog and broken road, travel from sea to snow, lava and a neon city, and take a one-try daily challenge. A crowd runner, lane shooter or gate-math arcade game.">
 <style>
 @font-face{font-family:'Lilita One';src:url(lilita.woff2) format('woff2');font-display:swap}
 :root{color-scheme:light;--ink:#10203a;--blue:#1aa7f0;--deep:#0b63c4;--red:#e8202e;--gold:#ffc81f;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
@@ -86,6 +86,17 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 #blast span{width:68px;height:68px;border-radius:50%;background:#254a78;display:grid;place-items:center}
 #blast.full span{background:radial-gradient(#3dff6e,#3b0f78 75%)}#blast.full{animation:beat .6s ease-in-out infinite alternate}
 @keyframes beat{to{transform:scale(1.12)}}
+/* the hero's signature move: the button, and the banner that flashes past when it goes off */
+#sig{--hue:#4fc4ff;position:fixed;left:18px;bottom:calc(var(--safe-b) + 5vh);width:88px;height:88px;border-radius:50%;padding:0;background:var(--hue);box-shadow:0 0 0 4px var(--ink),0 0 22px 6px var(--hue);display:grid;place-items:center;touch-action:none;transition:transform .25s,opacity .25s}
+#sig img{width:74px;height:74px;border-radius:50%;display:block;object-fit:cover;box-shadow:0 0 0 3px var(--ink);pointer-events:none}
+#sig.hot{animation:beat .6s ease-in-out infinite alternate}
+#sig.used{opacity:.5;transform:scale(.78);background:#33506f;box-shadow:0 0 0 4px var(--ink)}#sig.used img{filter:grayscale(1)}
+#cut{--hue:#4fc4ff;position:fixed;left:-6vw;right:-6vw;top:21vh;height:132px;pointer-events:none;overflow:hidden;transform:rotate(-5deg);background:linear-gradient(90deg,var(--ink) 0 20%,var(--hue) 130%);box-shadow:0 0 0 5px var(--ink),0 0 40px var(--hue);display:flex;align-items:center;animation:cut 1.15s cubic-bezier(.2,.9,.3,1) both}
+#cut::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,#0000 0 34px,#fff2 35px 38px,#0000 40px 90px);animation:rush .4s linear infinite}
+#cut img{position:absolute;left:5vw;bottom:-46px;width:210px;height:210px;object-fit:cover;-webkit-mask:linear-gradient(90deg,#0000,#000 14% 72%,#0000);mask:linear-gradient(90deg,#0000,#000 14% 72%,#0000)}
+#cut div{position:relative;margin-left:calc(5vw + 176px);padding-right:7vw;font-size:20px;line-height:1.05}#cut b{display:block;font-weight:400;font-size:clamp(26px,8vw,40px);line-height:1}
+@keyframes cut{0%{transform:translateX(-110%) rotate(-5deg)}18%,74%{transform:translateX(0) rotate(-5deg);opacity:1}100%{transform:translateX(60%) rotate(-5deg);opacity:0}}
+@keyframes rush{to{background-position-x:90px}}
 #count svg{display:inline-block;width:18px;height:20px;margin:0 2px -2px 8px}
 #note{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 118px);text-align:center;font-size:23px;line-height:1.15;padding:0 24px;pointer-events:none;opacity:0;transition:opacity .25s}
 #note b{font-weight:400;color:#ffe04a;display:block;font-size:30px}
@@ -102,14 +113,19 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 #ups .cost .coin{width:20px;height:20px;box-shadow:0 0 0 2px var(--ink)}
 #ups .no{background:#33506f}#ups .no .cost{background:#6a7686}#ups .no svg{opacity:.65}
 #ups .hit{animation:pop .3s ease-out}@keyframes pop{40%{transform:scale(1.07)}}
-@media(max-height:700px){#ups button{min-height:132px}#ups svg{width:38px;height:34px}#ups{gap:11px}}
+#ups svg{flex:none}
+@media(max-height:760px){#ups button{min-height:0;padding:8px 6px 8px;gap:2px}#ups svg{width:38px;height:34px}#ups{gap:10px;padding:10px 3px}#lead{margin-top:8px}#leadpick img{width:48px;height:48px}#leadpick{grid-template-columns:48px minmax(0,1fr);padding:5px 10px 7px 7px}}
+@media(max-height:700px){#ups small span{display:none}#ups svg{width:32px;height:28px}#shop .big{font-size:27px;padding:10px 26px 14px}}
 @media(min-width:700px){#ups{max-width:660px;grid-template-columns:repeat(3,minmax(0,1fr))}#shop header{max-width:660px}}
 </style>
 <div id="edge"></div>
 <div id="note" class="edge" aria-live="polite"></div>
 <button id="blast" hidden aria-label="Blast"><span><svg width="52" height="44" viewBox="0 0 52 44" aria-hidden="true" stroke="#10203a" stroke-width="2.5" stroke-linejoin="round"><path d="M3 23C13 7 39 7 49 23 39 39 13 39 3 23z" fill="#d6ffe0"/><circle cx="26" cy="23" r="10.5" fill="#7a2be0"/><ellipse cx="26" cy="23" rx="3" ry="8.5" fill="#10203a" stroke="none"/><circle cx="30" cy="18.5" r="2.2" fill="#fff" stroke="none"/></svg></span></button>
+<button id="sig" hidden aria-label="Signature move"><img alt="" src="data:,"></button>
+<div id="cut" hidden aria-hidden="true"><img alt="" src="data:,"><div class="edge"><span></span><b></b></div></div>
 <section id="shop" class="screen" hidden>
   <header><h2 class="edge" id="shopT">Upgrades<small id="ahead"></small></h2><div class="purse"><span class="edge" id="bank">0</span><span class="coin"></span></div></header>
+  <div id="lead"><button id="leadpick"></button><button id="leadup"></button></div>
   <div id="ups"></div>
   <button class="big edge" id="go">Start</button>
 </section>
@@ -119,7 +135,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   <div class="push"></div>
   <div class="route edge" id="route"></div>
   <button class="big edge" id="play">Level 1</button>
-  <button id="today"></button>
+  <div class="duo"><button id="today"></button><button id="roster"></button></div>
   <div class="stats edge" id="stats"></div>
   <button class="plain" id="mv">Move my progress</button>
 </section>
@@ -134,9 +150,35 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 </section>
 <style>
 #shopT small{display:block;font-size:16px;color:#ffe04a;min-height:1.1em;margin-top:5px}
-#today{margin-top:20px;padding:9px 22px 11px;border-radius:18px;background:#17304fe0;box-shadow:0 0 0 3px var(--ink);display:flex;gap:12px;align-items:baseline;font-size:19px}
-#today small{font-size:15px;color:#ffe04a}#today.used{background:#17304f99}
-#home .stats{margin-top:14px}#home .plain{margin-top:2px;font-size:15.5px;text-shadow:0 1px 3px #000a}
+#home .duo{display:flex;gap:14px;margin-top:22px}
+#home .duo button{padding:9px 14px 10px;border-radius:18px;background:#17304fe0;box-shadow:0 0 0 3px var(--ink);font-size:18px;line-height:1.15}
+#home .duo small{display:block;font-size:14.5px;color:#ffe04a}#today.used{background:#17304f99}
+#lead{--hue:#4fc4ff;width:100%;max-width:440px;margin-top:12px;padding:0 3px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+#leadpick{display:grid;grid-template-columns:58px minmax(0,1fr);gap:11px;align-items:center;text-align:left;padding:7px 12px 9px 8px;border-radius:20px;background:#17304f;box-shadow:inset 0 -4px 0 #0004,0 0 0 3px var(--ink)}
+#leadpick img{width:58px;height:58px;border-radius:15px;box-shadow:0 0 0 3px var(--hue);object-fit:cover}
+#leadpick strong{display:block;font-weight:400;font-size:22px;line-height:1.05}#leadpick small{display:block;font-size:14.5px;line-height:1.2;color:#dcefff}#leadpick small+small{color:#ffe04a}
+#leadup,#hup{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 12px 10px;border-radius:20px;background:#2fae3d;box-shadow:inset 0 -4px 0 #0004,0 0 0 3px var(--ink);font-size:17px}
+#leadup .cost,#hup .cost{display:flex;align-items:center;gap:6px;font-size:18px}#leadup .coin,#hup .coin{width:20px;height:20px;box-shadow:0 0 0 2px var(--ink)}
+#leadup.no,#hup.no{background:#6a7686}
+/* the hall of heroes: the figure is the real 3D model, behind these panels */
+#hall{--hue:#4fc4ff;padding:calc(var(--safe-t) + 12px) 14px calc(var(--safe-b) + 12px);background:radial-gradient(90% 44% at 50% 34%,#0000 30%,#071a33b0 100%),linear-gradient(#071a3399,#0000 24% 46%,#071a33f2 66%)}
+#hall header{width:100%;max-width:460px;display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2}
+#hback{width:48px;height:48px;border-radius:14px;background:var(--deep);box-shadow:inset 0 -4px 0 #0006,0 0 0 3px var(--ink);display:grid;place-items:center}
+#hname{margin-top:2px;position:relative;z-index:1;pointer-events:none}#hname small{display:block;font-size:17px;color:var(--hue)}#hname h2{margin:0;font-weight:400;font-size:clamp(40px,13vw,58px);line-height:.95}#hname p{margin:3px 0 0;font-size:17px}
+#hnew{font-size:25px;color:#ffe04a;margin:0 0 4px!important}
+#hstage{flex:1;width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;touch-action:none;cursor:grab}
+#hstage button{width:50px;height:64px;border-radius:16px;background:#17304fb0;box-shadow:0 0 0 3px var(--ink);display:grid;place-items:center}#hstage svg{width:20px;height:28px}
+#hcard{width:100%;max-width:460px;text-align:left}
+#hcard .pips{display:flex;align-items:center;gap:5px;margin-bottom:9px;font-size:18px}#hcard .pips i{flex:1;height:9px;border-radius:5px;background:#33506f;box-shadow:0 0 0 2px var(--ink)}#hcard .pips i.on{background:var(--hue)}#hcard .pips span{margin-right:7px;white-space:nowrap}
+#hcard dl{margin:0;display:grid;gap:8px}#hcard dt{font-size:18px;line-height:1.1;color:#ffe04a}#hcard dd{margin:1px 0 0;font-size:16px;line-height:1.22;color:#e3f0ff}
+#hcard .two{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;margin:13px 3px 0}#hcard .big{min-width:0;padding:11px 6px 15px;font-size:clamp(18px,5.3vw,25px);white-space:nowrap}#hcard .big:disabled{background:#33506f;box-shadow:inset 0 -6px 0 #0003,0 0 0 4px var(--ink);font-size:20px;cursor:default}
+#hrow{width:100%;max-width:460px;margin-top:15px;display:flex;gap:10px;overflow-x:auto;padding:5px;touch-action:pan-x;scrollbar-width:none}#hrow::-webkit-scrollbar{display:none}
+#hrow button{flex:none;width:54px;height:54px;border-radius:15px;padding:0;overflow:hidden;position:relative;box-shadow:0 0 0 3px var(--ink);background:#17304f}#hrow img{width:54px;height:54px;display:block;object-fit:cover}
+#hrow .sel{box-shadow:0 0 0 4px #fff}#hrow .shut img{filter:brightness(.16) saturate(.4)}#hrow .shut::after{content:attr(data-at);position:absolute;inset:0;display:grid;place-items:center;font-size:17px;color:#cfe2f7}
+#hrow .mine::after{content:"";position:absolute;right:4px;bottom:4px;width:13px;height:13px;border-radius:50%;background:#45e05a;box-shadow:0 0 0 2.5px var(--ink)}
+@media(max-height:770px){#hname h2{font-size:42px}#hname p{margin:0}}
+@media(max-height:720px){#hname h2{font-size:38px}#hcard dd{font-size:15px;line-height:1.16}#hcard dl{gap:5px}#hrow{margin-top:9px}#hcard .two{margin-top:9px}}
+#home .stats{margin-top:16px}#home .plain{margin-top:2px;font-size:15.5px;text-shadow:0 1px 3px #000a}
 #perk,#daily,#move{background:#0b2342b8}
 #perk h2{margin:0 0 6px;font-weight:400;font-size:36px}#perk p{margin:0 0 22px;font-size:18px}
 #perks{width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px}
@@ -147,6 +189,17 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 #code{width:100%;height:110px;margin-top:16px;border-radius:14px;border:3px solid var(--ink);padding:10px;font:16px/1.3 monospace;background:#e8f2fc;color:#10203a;resize:none;user-select:text;-webkit-user-select:text;word-break:break-all}
 #move .row{gap:12px}#move .big{font-size:24px;min-width:240px;padding:11px 20px 15px}
 </style>
+<section id="hall" class="screen" hidden>
+  <header><button id="hback" aria-label="Back"><svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true"><path d="M14 2L4 11l10 9" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="purse"><span class="edge" id="hbank">0</span><span class="coin"></span></div></header>
+  <div id="hname" class="edge" aria-live="polite"><p id="hnew" hidden></p><small id="hfrom"></small><h2 id="hwho"></h2><p id="htitle"></p></div>
+  <div id="hstage"><button id="hprev" aria-label="Previous hero"><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M15 4L5 14l10 10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="hnext" aria-label="Next hero"><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M5 4l10 10L5 24" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  <div id="hcard">
+    <div class="pips edge" id="hpips"></div>
+    <dl><div><dt class="edge" id="hpower"></dt><dd id="hptext"></dd></div><div><dt class="edge" id="hsig"></dt><dd id="hstext"></dd></div></dl>
+    <div class="two"><button id="hup"></button><button class="big edge" id="hgo"></button></div>
+  </div>
+  <div id="hrow"></div>
+</section>
 <section id="perk" class="screen" hidden>
   <div style="margin:auto;width:100%;display:flex;flex-direction:column;align-items:center">
     <h2 class="edge">Choose a perk</h2><p class="edge">You keep it for good.</p>
@@ -181,10 +234,12 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 </section>
 
 <script src="three.min.js"></script>
+<script src="heroes.js"></script>
 <script src="sim.js"></script>
 <script src="director.js"></script>
 <script src="shaders.js"></script>
 <script src="models.js"></script>
+<script src="heroview.js"></script>
 <script src="view.js"></script>
 <script src="music.js"></script>
 <script src="game.js"></script>

@@ -2,6 +2,7 @@
    Distances: x is across the bridge, d is how far ahead of the squad something is. */
 (function (root) {
   'use strict';
+  const Heroes = typeof module !== 'undefined' && module.exports ? require('./heroes.js') : root.Heroes;
   const HALF = 4.5;          // half the walkable width
   const RANGE = 36;          // how far shots reach
   const WAKE = 44;           // raiders start running at this distance
@@ -45,13 +46,15 @@
   const kits = {};
   function parKit(level) {
     if (kits[level]) return kits[level];
-    const kit = {}; let purse = 0; for (const u of UPGRADES) kit[u.id] = 0;
+    const kit = {}; let purse = 0; for (const u of UPGRADES) kit[u.id] = 0; kit.hero = 0;
     for (let l = 1; l < level; l++) {
       purse += 0.95 * (purseOf(l) * (1 + 0.1 * kit.bounty) + (l % CYCLE === 0 ? 5000 : 0));
-      for (;;) { let best = null; for (const u of UPGRADES) { const p = price(u, kit[u.id]); if (!best || p < best.p) best = { p, id: u.id }; } if (best.p > purse) break; purse -= best.p; kit[best.id]++; }
+      for (;;) { let best = null; for (const u of UPGRADES) { const p = price(u, kit[u.id]); if (!best || p < best.p) best = { p, id: u.id }; } if (kit.hero < Heroes.MAX - 1 && Heroes.price(kit.hero + 1) < best.p) best = { p: Heroes.price(kit.hero + 1), id: 'hero' }; if (best.p > purse) break; purse -= best.p; kit[best.id]++; }
     }
     return kits[level] = kit;
   }
+
+  const parHero = (level, id = 'thor') => ({ id, lv: Math.max(Heroes.byId(id).start, parKit(level).hero + 1) });     // the hero levels are sized for
 
   /* ---------- Perks: one is chosen after every boss and kept for good ---------- */
   const PERKS = [
@@ -73,7 +76,7 @@
   }
 
   /* ---------- What is special about a level ----------
-     In every group of five: one level has a twist, another has a caged hero. Places change every ten. */
+     In every group of five: one level has a twist, another has a caged helper. Places change every ten. */
   const TWISTS = ['storm', 'wind', 'fog', 'collapse'], HEROES = ['medic', 'sniper', 'guardian'], PLACES = ['sea', 'snow', 'lava', 'city'];
   function special(level) {
     const c = Math.floor((level - 1) / CYCLE), pos = (level - 1) % CYCLE + 1, tw = 2 + (c * 7) % 3, he = tw === 4 ? 2 : tw + 1;
@@ -194,7 +197,7 @@
     }
     wave(s, TUNE.last);                                          // the last stand, right in front of the finish line
     items.push({ t: 'finish', s: s + 26, x: 0 });
-    return { mode: 'level', level, heat, items, stop: s + 26, squad: 5, pay: payFor(level, items), place: sp.place, twist: sp.twist, hero: sp.hero };
+    return { mode: 'level', level, heat, items, stop: s + 26, squad: 5, pay: payFor(level, items), place: sp.place, twist: sp.twist, hero: sp.hero, champ: opt && opt.champ };
   }
 
   /* ---------- Bonus round: one minute, nobody gets hurt ---------- */
@@ -237,7 +240,8 @@
   function slot(i) { const a = i * 2.39996, q = 0.47 * Math.sqrt(i); return [Math.cos(a) * q, Math.sin(a) * q]; }
 
   class Game {
-    constructor(spec, kit, lite, perks) {
+    constructor(spec, kit, lite, perks, champ) {
+      this.fallen = 0; this.flying = []; this.sig = null; this.fury = 0; this.rich = this.pull = -1; this.rad = 1; this.purse = purseOf(spec.level || 1); this.champ = null; if (champ) Heroes.join(this, champ); this.gap = champ ? 3 : 0;   // the squad stands round its hero
       this.pk = perks || {}; this.second = this.pk.second || 0; this.safe = -1; this.holes = []; this.hero = null; this.slowT = 0; this.gust = 0; this.strikeT = 5; this.closeT = -9; this.nth = this.nth2 = 0;
       this.gunners = lite ? 9 : 28; this.lite = lite;     // lite: fewer, heavier shots for quick bot runs
       this.kit = kit = Object.assign({ men: 0, dmg: 0, rate: 0, blast: 0, armor: 0, bounty: 0 }, kit);
@@ -258,7 +262,7 @@
     addMen(n, quiet) {
       n = Math.min(n, MAX_SQUAD - this.men.length);
       for (let i = 0; i < n; i++) {
-        const k = this.men.length, q = slot(k);
+        const k = this.men.length, q = slot(k + this.gap);
         this.men.push({ id: this.nid++, x: quiet ? q[0] : this.x + q[0] * 0.3, d: quiet ? q[1] : q[1] * 0.3 - 0.5, cd: this.r() / RATE, born: this.t });
       }
       this.peak = Math.max(this.peak, this.men.length);
@@ -266,7 +270,7 @@
     loseMan(i, why) {
       const m = this.men[i]; if (!m || this.t < this.safe) return;
       if (this.armor > 0 && why !== 'gate') { this.armor--; this.emit('block', { x: m.x, d: m.d }); return; }
-      this.men.splice(i, 1);
+      this.men.splice(i, 1); this.fallen++; if (this.champ) Heroes.fall(this, m, why);
       this.emit('manDown', { x: m.x, d: m.d, why });
       if (!this.men.length) this.finish(false);
     }
@@ -279,7 +283,10 @@
       this.over = { won, left: this.men.length, peak: this.peak, score: this.score, kills: this.kills };
       this.emit(won ? 'won' : 'lost', {});
     }
-    pay(n, x, d, y) { n = Math.max(1, Math.round(n * this.pays)); this.score += n; const w = this.reaping && this.wave; if (w) { w.sum += n; w.got++; } this.emit('pay', { n, x, d, y: y || 1.6, hex: !!w }); }
+    get dps() { return this.men.length * RATE * this.gun * this.power; }
+    cast() { return Heroes.cast(this); }
+    pay(n, x, d, y) { this.bank(n * this.pays, x, d, y); }
+    bank(n, x, d, y) { n = Math.max(1, Math.round(n)); this.score += n; const w = this.reaping; if (w) { w.sum += n; w.got++; } this.emit('pay', { n, x, d, y: y || 1.6, hex: !!w }); }
 
     step(dt, aim) {
       if (this.over) return;
@@ -292,7 +299,7 @@
       while (this.qi < this.queue.length && this.queue[this.qi].s - this.p < 80) this.spawn(this.queue[this.qi++]);
 
       // squad
-      const n = this.men.length, rad = 0.47 * Math.sqrt(n);
+      const n = this.men.length, rad = this.rad = 0.47 * Math.sqrt(n + this.gap);
       const lim = Math.max(1.2, HALF - 0.25 - rad * 0.42);
       if (this.spec.twist === 'wind') this.gust = 2.1 * Math.sin(this.t * 0.62) * clamp(this.t / 4, 0, 1) + 0.5 * Math.sin(this.t * 1.9);
       this.aim = clamp(aim + this.gust, -lim, lim);
@@ -304,13 +311,13 @@
       const shooters = Math.min(n, this.gunners), stride = n / shooters, dmg = n / shooters * this.power;
       let next = 0;
       for (let i = 0; i < n; i++) {
-        const m = this.men[i], q = slot(i);
+        const m = this.men[i], q = slot(i + this.gap);
         let tx = clamp(this.x + q[0], -HALF + 0.15, HALF - 0.15);
         if (hole && !inHole) tx = hole.x0 > 0 ? Math.min(tx, hole.x0 - 0.2) : Math.max(tx, hole.x1 + 0.2);   // the edge squeezes the squad
         m.x += (tx - m.x) * ease; m.d += (q[1] - m.d) * ease;
         if (i === Math.floor(next * stride) && next < shooters) {
           next++;
-          m.cd -= dt * RATE * this.gun * (this.pk.last && n <= 5 + this.pk.last * 2 ? 2 : 1);
+          m.cd -= dt * RATE * this.gun * (1 + this.fury) * (this.pk.last && n <= 5 + this.pk.last * 2 ? 2 : 1);
           if (m.cd <= 0) { m.cd += 1; m.fired = this.t; this.shots.push({ x: m.x, d: m.d + 0.7, dmg, through: this.pk.pierce && ++this.nth % (7 - this.pk.pierce) === 0 }); }
         }
       }
@@ -322,6 +329,7 @@
         if (k >= 0) { this.emit('fell', { x: this.men[k].x, d: this.men[k].d }); this.loseMan(k, 'gate'); if (this.over) return; }
       }
       if (this.hero) this.stepHero(dt);
+      if (this.champ) { Heroes.step(this, dt); if (this.over) return; }
       if (this.slowT > 0) this.slowT -= dt;
       if (this.spec.twist === 'storm' && (this.strikeT -= dt) <= 0) {        // lightning: hurts whoever stands under it
         this.strikeT = 2.3 + this.r() * 1.4; const near = this.foes.filter(f => f.d > 5 && f.d < 26), f = near[Math.floor(this.r() * near.length)];
@@ -371,7 +379,8 @@
           if (f.kind === 'boss') {
             if (f.d > 19) f.d = Math.max(19, f.d + move - 26 * dt);       // strides in, then keeps its distance
             else { f.d = 19; if (!f.on) { f.on = true; this.emit('bossIn', { x: f.x, d: f.d }); } this.bossFight(f, dt); if (this.over) return; }
-          } else if (f.kind === 'thrower' && f.d < 18 && f.life !== 0) {
+          } else if (f.stone > this.t) {                                     // turned to stone: the road carries it
+          } else if (f.kind === 'thrower' && f.d < 18 && f.life !== 0 && !(f.blind > this.t)) {
             f.d += Math.min(move, move * clamp((18 - f.d) * 2, 0, 1));       // keeps its distance for a few throws
             f.cool = (f.cool === undefined ? 0.4 + this.r() * 0.8 : f.cool) - dt;
             if (f.cool <= 0) {
@@ -380,8 +389,8 @@
               this.emit('throw', { x: f.x, d: f.d });
             }
           } else {
-            f.d -= f.v * dt * (this.slowT > 0 ? 0.4 : 1);
-            if (f.d < 17 && f.kind !== 'gold') f.x += clamp(this.x - f.x, -1.5 * dt, 1.5 * dt);
+            f.d -= f.v * dt * (this.slowT > 0 ? 0.4 : 1) * (f.blind > this.t ? 0.3 : 1);
+            if (f.d < 17 && f.kind !== 'gold' && !(f.blind > this.t)) f.x += clamp(this.x - f.x, -1.5 * dt, 1.5 * dt);
           }
           for (let j = i - 1; j >= 0 && !(this.lite && f.d > 20); j--) { // keep the crowd from stacking up
             const g = F[j]; if (g.d - f.d > 3 || f.d - g.d > 3) continue;
@@ -399,6 +408,7 @@
           for (let k = this.men.length - 1; k >= 0; k--) {
             const m = this.men[k], rr = 0.3 + 0.3 * f.size;
             if (Math.abs(m.x - f.x) < rr && Math.abs(m.d - f.d) < rr) {
+              if (f.stone > this.t) { f.how = 'stone'; this.killFoe(f, true); F.splice(i, 1); break; }   // the squad runs right through statues
               const bites = Math.max(1, Math.ceil(f.bite * f.hp / f.max));
               this.loseMan(k, 'hit');
               for (let b = 1; b < bites && this.men.length; b++) this.loseMan(Math.min(k, this.men.length - 1), 'hit');
@@ -413,9 +423,9 @@
 
     killFoe(f, paid) {
       f.dead = true; this.kills++;
-      this.emit('foeDown', { x: f.x, d: f.d, kind: f.kind, size: f.size, hex: f.hex, ph: f.ph });
+      this.emit('foeDown', { x: f.x, d: f.d, kind: f.kind, size: f.size, hex: f.hex, ph: f.ph, how: f.how || (f.stone > this.t ? 'stone' : ''), dir: f.dir }); if (this.champ && paid) Heroes.kill(this, f);
       if (paid) {
-        const c = COIN[f.kind];
+        const c = COIN[f.kind] * (this.rich > this.t ? 3 : 1);
         this.pay(this.bonus ? c * this.mult : c, f.x, f.d, 1.4 * f.size);
         if (this.bonus) this.streak += 2;
       }
@@ -441,7 +451,7 @@
     stepWave(dt) {
       const w = this.wave; w.d += (w.magic ? 25 : 42) * dt;
       for (const f of this.foes) if (!f.dead && !w.done[f.id] && f.d > -2 && f.d < w.d) {
-        w.done[f.id] = 1; f.hit = this.t; f.hp -= w.dmg * (f.stun > 0 ? 1.6 : 1); if (f.hp <= 0.001) { f.hex = w.magic; this.reaping = !!w.magic; this.killFoe(f, true); this.reaping = false; } else { if (w.magic) this.emit('scorch', { x: f.x, d: f.d, size: f.size, boss: f.kind === 'boss' }); if (f.kind !== 'boss') f.d += 1.5; }
+        w.done[f.id] = 1; f.hit = this.t; f.hp -= w.dmg * (f.stun > 0 || f.stone > this.t ? 1.6 : 1) * (f.mark || 1); if (f.hp <= 0.001) { f.hex = w.magic; this.reaping = w.magic ? w : null; this.killFoe(f, true); this.reaping = null; } else { if (w.magic) this.emit('scorch', { x: f.x, d: f.d, size: f.size, boss: f.kind === 'boss' }); if (f.kind !== 'boss') f.d += 1.5; }
       }
       if (w.d > 25) { if (w.got) this.emit('reaped', { n: w.sum, kills: w.got, x: w.x }); this.wave = null; }
     }
@@ -450,9 +460,9 @@
       if (this.t - this.closeT < 2.5) return; this.closeT = this.t;
       this.score += 15; this.emit('close', { x: this.x });
     }
-    /* A rescued hero stays until the level ends. */
+    /* A rescued helper stays until the level ends. */
     stepHero(dt) {
-      const h = this.hero; h.cd -= dt; const rad = 0.47 * Math.sqrt(this.men.length);
+      const h = this.hero; h.cd -= dt; const rad = this.rad;
       h.x += (clamp(this.x + (h.kind === 'guardian' ? 0 : rad + 0.55) * (this.x > 0.5 ? -1 : 1), -HALF + 0.3, HALF - 0.3) - h.x) * Math.min(1, dt * 5); h.d += ((h.kind === 'guardian' ? rad + 0.7 : 0.2) - h.d) * Math.min(1, dt * 5);
       if (h.cd > 0) return;
       if (h.kind === 'medic') { h.cd = 2.6; if (this.men.length < MAX_SQUAD) { this.addMen(1); h.act = this.t; this.emit('heal', { x: h.x, d: h.d }); } }
@@ -533,7 +543,7 @@
         for (const c of this.crates) if (!c.dead && c.d - 0.8 < d1 && c.d + 0.8 > d0 && Math.abs(c.x - b.x) < c.w && c.d - 0.8 < bd) { best = c; bd = c.d - 0.8; type = 3; }
         if (best) {
           best.hit = this.t; this.emit('hit', { x: b.x, d: bd, type });
-          if (type === 1) { best.hp -= b.dmg * (best.stun > 0 ? 1.6 : 1); if (best.hp <= 0.001) this.killFoe(best, true);
+          if (type === 1) { best.hp -= b.dmg * (best.stun > 0 || best.stone > this.t ? 1.6 : 1) * (best.mark || 1); if (best.hp <= 0.001) this.killFoe(best, true);
             if (this.pk.ricochet && ++this.nth2 % 6 === 0) {
               let o = null, od = 3.2; for (const g of this.foes) if (!g.dead && g !== best) { const q = Math.hypot(g.x - best.x, g.d - best.d); if (q < od) { od = q; o = g; } }
               if (o) { o.hit = this.t; o.hp -= b.dmg * (0.8 + 0.4 * this.pk.ricochet); this.emit('zap', { x: best.x, d: best.d, x2: o.x, d2: o.d }); if (o.hp <= 0.001) this.killFoe(o, true); }
@@ -597,6 +607,7 @@
       }
       for (let i = this.coins.length - 1; i >= 0; i--) {
         const c = this.coins[i]; c.d -= move;
+        if (this.pull > this.t && c.d < 24) { c.d -= Math.min(c.d + 0.2, 26 * dt); c.x += (this.x - c.x) * Math.min(1, dt * 7); }
         const dx = this.x - c.x;
         if (c.d < rad + 0.9 && c.d > -rad - 0.9 && Math.abs(dx) < rad + 0.55) {
           this.streak++; this.pay(5 * this.mult, c.x, c.d, 1.2); this.emit('coin', { x: c.x, d: c.d });
@@ -621,6 +632,6 @@
     }
   }
 
-  const api = { PERKS, parPerks, offer, special, TWISTS, HEROES, PLACES, TUNE, UPGRADES, price, parKit, blastNeed, HALF, RANGE, SPEED, BONUS_TIME, CYCLE, makeLevel, makeBonus, Game, rng, clamp };
+  const api = { PERKS, parPerks, parHero, purseOf, offer, special, TWISTS, HEROES, PLACES, TUNE, UPGRADES, price, parKit, blastNeed, HALF, RANGE, SPEED, BONUS_TIME, CYCLE, makeLevel, makeBonus, Game, rng, clamp };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(this);
