@@ -112,7 +112,7 @@
     { sun: [4.2, 1.95, 0.95], zen: [0.09, 0.045, 0.06], hor: [0.62, 0.17, 0.06], sea: [0.3, 0.05, 0.02], steel: 0x3a3537, wire: 0x55484a, fall: 3, amb: 1.7 },
     { sun: [0.75, 0.85, 1.5], zen: [0.012, 0.018, 0.07], hor: [0.2, 0.075, 0.32], sea: [0.02, 0.02, 0.05], steel: 0x37437a, wire: 0x7f8cc8, fall: 0, amb: 2.3, night: 1 }
   ];
-  let sceneKey = '', fallMode = 0, windy = false, baseSun = 1; const sunBase = new T.Vector3();
+  let sceneKey = '', fallMode = 0, windy = false, baseSun = 1, ambBase = 1, envK = 1; const sunBase = new T.Vector3(), zenBase = new T.Vector3(), horBase = new T.Vector3();
   function setScene(o) {
     const key = [o.place | 0, o.twist || '', !!o.gold].join(); if (key === sceneKey) return; sceneKey = key;
     const p = PLACE[o.place | 0], q = { sun: p.sun.slice(), zen: p.zen.slice(), hor: p.hor.slice(), amb: p.amb || 1, night: p.night || 0, fog: 0.0076, fall: p.fall };
@@ -121,7 +121,7 @@
     if (o.twist === 'fog') { const h = q.hor, m = (h[0] + h[1] + h[2]) / 3; q.hor = h.map(v => (v * 0.45 + m * 0.55) * 0.85); q.zen = q.hor.map((v, i) => v * 0.8 + q.zen[i] * 0.2); q.sun = q.sun.map(v => v * 0.42); q.fog = 0.036; q.amb *= 1.35; }
     if (o.twist === 'wind') q.fall = p.fall === 2 ? 5 : 4;
     windy = o.twist === 'wind'; fallMode = q.fall;
-    U.uSunCol.value.set(...q.sun); sunBase.set(...q.sun); U.uZen.value.set(...q.zen); U.uHor.value.set(...q.hor); U.uSeaCol.value.set(...p.sea); U.uFog.value = q.fog; U.uFogC.value.setRGB(...q.hor); U.uPlace.value = o.place | 0; U.uAmb.value = q.amb; U.uNight.value = q.night; U.uWet.value = o.place === 2 ? 0 : 1;
+    U.uSunCol.value.set(...q.sun); sunBase.set(...q.sun); U.uZen.value.set(...q.zen); U.uHor.value.set(...q.hor); zenBase.set(...q.zen); horBase.set(...q.hor); ambBase = q.amb; envK = 1; U.uSeaCol.value.set(...p.sea); U.uFog.value = q.fog; U.uFogC.value.setRGB(...q.hor); U.uPlace.value = o.place | 0; U.uAmb.value = q.amb; U.uNight.value = q.night; U.uWet.value = o.place === 2 ? 0 : 1;
     if (o.gold && !(o.place | 0)) U.uSeaCol.value.set(0.12, 0.2, 0.26);
     steelMat.color.setHex(p.steel); wireMat.color.setHex(p.wire); for (const m of patched) m.envMapIntensity = 0.62 * q.amb;
     const s = U.uSunCol.value, mx = Math.max(s.x, s.y, s.z); sun.color.setRGB(s.x / mx, s.y / mx, s.z / mx); baseSun = sun.intensity = mx * Math.PI * 0.56 * (q.night || o.twist === 'storm' ? 1.5 : 1);
@@ -170,7 +170,7 @@
   const skinMat = skin({ side: T.DoubleSide, shadowSide: T.FrontSide }), stoneSkin = c => skin({ vertexColors: false, color: c, side: T.DoubleSide, shadowSide: T.FrontSide });
   const goldSkin = real({ color: 0xffa51a, side: T.DoubleSide, shadowSide: T.FrontSide }, { crowd: 1, key: 'gold', frag: f => f.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=.24;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=.45;') });
   const blues = troupe(MD.trooper, 96, skinMat), reds = troupe(MD.raider, 130, skinMat), crabs = troupe(MD.crab, 30, skinMat), chiefs = troupe(MD.chief, 1, skinMat);
-  const pale = troupe(MD.raider, 40, stoneSkin(0xb9b0a2), false), paleB = troupe(MD.trooper, 30, stoneSkin(0xa9bccb), false), golds = troupe(MD.raider, 40, goldSkin);
+  const pale = troupe(MD.raider, 120, stoneSkin(0xb9b0a2), false), paleC = troupe(MD.crab, 30, stoneSkin(0xb9b0a2), false), paleB = troupe(MD.trooper, 30, stoneSkin(0xa9bccb), false), golds = troupe(MD.raider, 40, goldSkin);
   const heroes = { medic: troupe(MD.heroes.medic, 2, skinMat), sniper: troupe(MD.heroes.sniper, 2, skinMat), guardian: troupe(MD.heroes.guardian, 2, skinMat) };
   /* Victims of the Blast. Each instance carries how far gone it is in its colour slot.
      Flesh sags, runs and drips away; the bones under it glow, blacken and crumble to ash. */
@@ -188,17 +188,19 @@
     'float dq=dn(vOb*11.); float ch=smoothstep(.12,.5,vGo); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.028,.026,.03)*(.6+dq),ch); float gone=clamp((vGo-.45)/.55,0.,1.)*1.15; if(dq<gone-.08) discard; vec3 doomGlow=mix(vec3(.1,1.1,.25)*(1.-ch),vec3(1.1,.25,2.2)*(1.-smoothstep(0.,.13,dq-gone+.08))*step(.02,gone),step(.3,vGo));');
   for (const m of [meltMat, ashMat]) { const was = m.onBeforeCompile; m.onBeforeCompile = s => { was(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=doomGlow;'); }; }
   const melting = troupe(MD.raider, 70, meltMat), meltCrabs = troupe(MD.crab, 20, meltMat), bones = troupe(MD.skeleton, 70, ashMat);
-  const troupes = [melting, meltCrabs, bones, ...Object.values(heroes), blues, reds, crabs, chiefs, pale, paleB, golds];
+  const troupes = [melting, meltCrabs, bones, ...Object.values(heroes), blues, reds, crabs, chiefs, pale, paleC, paleB, golds];
 
   function swarm(geo, mat, n0, shadow, tint) {
     const m = new T.InstancedMesh(geo, mat, n0); m.frustumCulled = false; m.count = 0; m.castShadow = !!shadow; m.receiveShadow = !!shadow; m.setColorAt(0, C(0xffffff)); scene.add(m); let n = 0;
     return { mesh: m, begin() { n = 0; }, add(x, y, z, sx, sy, sz, rx, ry, rz, col, k) { if (n >= n0) return; E.set(rx || 0, ry || 0, rz || 0); Q.setFromEuler(E); M.compose(P.set(x, y, z), Q, Z.set(sx, sy, sz)); m.setMatrixAt(n, M); K.copy(col || COL.white); if (k) K.multiplyScalar(k); m.setColorAt(n, K); n++; }, end() { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } };
   }
-  const COL = { bolt: C(0x3fd2ff), flash: C(0xff9a2a), spark: C(0xffc04a), red: C(0xe01d14), blue: C(0x2a9cff), gold: C(0xffb21c), wood: C(0x8a5426), white: C(0xffffff), stone: C(0x9a9a96), purple: C(0x9a2a72), iron: C(0x14161c), ash: C(0x2b292c), fel: C(0x3dff6e), hex: C(0xa23dff), green: C(0x3fe07a), sky: C(0x9fd0ff) };
+  const COL = { bolt: C(0x3fd2ff), flash: C(0xff9a2a), spark: C(0xffc04a), red: C(0xe01d14), blue: C(0x2a9cff), gold: C(0xffb21c), wood: C(0x8a5426), white: C(0xffffff), stone: C(0x9a9a96), purple: C(0x9a2a72), iron: C(0x14161c), ash: C(0x2b292c), fel: C(0x3dff6e), hex: C(0xa23dff), green: C(0x3fe07a), sky: C(0x9fd0ff), foam: C(0xd8f6ff) };
   const vmat = skin({}), glowMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
-  const coins = swarm(MD.coin, vmat, 160, true), bolts = swarm(MD.ball(1, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff }), 420), glows = swarm(MD.ball(1, 14, 10), glowMat, 90);
+  const coins = swarm(MD.coin, vmat, 160, true), bolts = swarm(MD.ball(1, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff }), 800), glows = swarm(MD.ball(1, 14, 10), glowMat, 140);
   const bits = swarm(new T.DodecahedronGeometry(0.6), real({ roughness: 0.9 }, { key: 'bits' }), 460), plates = swarm(MD.plate, vmat, 24, true), kegs = swarm(MD.keg, vmat, 14, true), spears = swarm(MD.spear, vmat, 40, true);
-  const swarms = [coins, bolts, glows, bits, plates, kegs, spears];
+  // soft round light that always faces the camera
+  const halos = swarm(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: 'varying vec2 vU; varying vec3 vC; void main(){ vU=uv*2.-1.; vC=vec3(1.);\n#ifdef USE_INSTANCING_COLOR\nvC=instanceColor;\n#endif\nvec4 mv=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); mv.xy+=position.xy*2.*length(instanceMatrix[0].xyz); mv.z+=.4; gl_Position=projectionMatrix*mv; }', fragmentShader: 'varying vec2 vU; varying vec3 vC; void main(){ float r=length(vU); if(r>1.) discard; float k=1.-r; gl_FragColor=vec4(vC*(k*k*.55+pow(k,7.)*2.2),1.); }', transparent: true, depthWrite: false, blending: T.AdditiveBlending }), 90); halos.mesh.renderOrder = 6;
+  const swarms = [halos, coins, bolts, glows, bits, plates, kegs, spears];
   // soft round smoke and spark sprites
   const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(255,255,255,.85)'); q.addColorStop(0.5, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
   const puffs = Array.from({ length: 36 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false })); s.visible = false; s.t = 9; scene.add(s); return s; }); let pi = 0;
@@ -262,7 +264,7 @@
     scene.add(g); props.set(o.id, g); return g;
   }
   function drop(id) { const g = props.get(id); if (!g) return; scene.remove(g); g.traverse(m => { if (m.free) m.free(); }); if (g.panel) { g.panel.geometry.dispose(); g.glass.dispose(); } if (g.own) for (const q of g.own) q.dispose(); props.delete(id); }
-  function clear() { for (const id of [...props.keys()]) drop(id); dolls.length = chips.length = booms.length = lines.length = doom.length = piles.length = 0; ringT = hexT = 9; lampT = 9; for (const f of [...floats, ...puffs]) { f.visible = false; f.t = 9; } }
+  function clear() { for (const id of [...props.keys()]) drop(id); dolls.length = chips.length = booms.length = lines.length = doom.length = piles.length = 0; ringT = hexT = 9; lampT = 9; HV.clear(); for (const f of [...floats, ...puffs]) { f.visible = false; f.t = 9; } }
 
   /* ---------- the big bosses ---------- */
   const wagon = new T.Group(), wheels = []; { const h = new T.Mesh(MD.wagonHull, vmat); h.castShadow = h.receiveShadow = true; wagon.add(h); wagon.tur = new T.Mesh(MD.turret, vmat); wagon.tur.position.y = 2.7; wagon.tur.castShadow = true; wagon.add(wagon.tur); for (const x of [-2.45, 2.45]) for (const z of [-1.15, 1.15]) { const w = new T.Mesh(MD.wagonWheel, vmat); w.position.set(x, 1.05, z); w.castShadow = true; wagon.add(w); wheels.push(w); } wagon.visible = false; scene.add(wagon); }
@@ -316,8 +318,9 @@
   const glare = (x, d, p, r, gg, b) => { lampT = 0; lampP = p; lampX = x; lampD = d; U.uLampCol.value.set(r, gg, b); lamp.color.setRGB(r, gg, b); };
   function effect(e) {
     switch (e.e) {
+      case 'cast': case 'god': HV.effect(e, cur); break;
       case 'hit': if (e.type === 4) { if (Math.random() < 0.35) burst(e.x, 1.05, e.d, 1, COL.bolt, 2, 0.07, 5); } else burst(e.x, 1.05, e.d - 0.2, 2, COL.spark, 3.4, 0.07, 6); break;
-      case 'foeDown': if (e.hex && e.kind !== 'boss') { if (doom.length > 68) doom.shift(); doom.push({ x: e.x, d: e.d, s: e.size, crab: e.kind === 'crab', ph: e.ph || 0, t: -Math.random() * 0.07, yaw: Math.PI + (Math.random() - 0.5) * 0.4, a: Math.random() }); burst(e.x, 1, e.d, 4, COL.fel, 4, 0.08, 5); break; } toss(e.x, e.d, e.kind === 'boss' ? 0.01 : e.size, e.kind === 'crab' ? 'crab' : 'red', true); burst(e.x, 1, e.d, e.kind === 'boss' ? 60 : e.kind === 'gold' ? 9 : 5, e.kind === 'gold' ? COL.gold : COL.red, e.kind === 'boss' ? 11 : 5, e.kind === 'boss' ? 0.4 : 0.16); puff(e.x, 0.8, e.d, 1.1 * e.size ** 0.7, COL.stone, 0.45, 1.2, 1.2); if (e.kind === 'boss') { shake = 1; if (e.hex) for (let i = 0; i < 6; i++) { ash(e.x + (Math.random() - 0.5) * 4, 5, e.d - 1, 14, 3.2); puff(e.x + (Math.random() - 0.5) * 5, 1 + Math.random() * 4, e.d - 1, 4, i % 2 ? COL.fel : COL.ash, 1.8, 2.2, 0.7); } glare(e.x, e.d - 2, 9, 1, 0.6, 0.25); for (let i = 0; i < 9; i++) { booms.push({ x: e.x + (Math.random() - 0.5) * 5, d: e.d + (Math.random() - 0.5) * 4, y: 1 + Math.random() * 4, t: -i * 0.09, k: 1.4 }); puff(e.x + (Math.random() - 0.5) * 6, 1 + Math.random() * 4, e.d, 5, COL.stone, 1.6, 2, 0.8); } } break;
+      case 'foeDown': if (e.how && HV.fell(e)) break; if (e.hex && e.kind !== 'boss') { if (doom.length > 68) doom.shift(); doom.push({ x: e.x, d: e.d, s: e.size, crab: e.kind === 'crab', ph: e.ph || 0, t: -Math.random() * 0.07, yaw: Math.PI + (Math.random() - 0.5) * 0.4, a: Math.random() }); burst(e.x, 1, e.d, 4, COL.fel, 4, 0.08, 5); break; } toss(e.x, e.d, e.kind === 'boss' ? 0.01 : e.size, e.kind === 'crab' ? 'crab' : 'red', true); burst(e.x, 1, e.d, e.kind === 'boss' ? 60 : e.kind === 'gold' ? 9 : 5, e.kind === 'gold' ? COL.gold : COL.red, e.kind === 'boss' ? 11 : 5, e.kind === 'boss' ? 0.4 : 0.16); puff(e.x, 0.8, e.d, 1.1 * e.size ** 0.7, COL.stone, 0.45, 1.2, 1.2); if (e.kind === 'boss') { shake = 1; if (e.hex) for (let i = 0; i < 6; i++) { ash(e.x + (Math.random() - 0.5) * 4, 5, e.d - 1, 14, 3.2); puff(e.x + (Math.random() - 0.5) * 5, 1 + Math.random() * 4, e.d - 1, 4, i % 2 ? COL.fel : COL.ash, 1.8, 2.2, 0.7); } glare(e.x, e.d - 2, 9, 1, 0.6, 0.25); for (let i = 0; i < 9; i++) { booms.push({ x: e.x + (Math.random() - 0.5) * 5, d: e.d + (Math.random() - 0.5) * 4, y: 1 + Math.random() * 4, t: -i * 0.09, k: 1.4 }); puff(e.x + (Math.random() - 0.5) * 6, 1 + Math.random() * 4, e.d, 5, COL.stone, 1.6, 2, 0.8); } } break;
       case 'manDown': toss(e.x, e.d, 1, 'blue', false); burst(e.x, 1, e.d, 4, COL.blue); shake = Math.max(shake, 0.14); break;
       case 'reaped': floater('+' + e.n, e.x * 0.5, 4.6, 9, '#8dffa9', e.kills > 5 ? 3 : 2.2); break;
       case 'pay': if (!e.hex) floater('+' + e.n, e.x, e.y + 0.5, e.d, e.n >= 50 ? '#ffe04a' : '#ffffff', e.n >= 50 ? 1.35 : 0.95); break;
@@ -348,7 +351,12 @@
     }
   }
 
-  const HV = HeroView({ T, scene, real, U, COL, calm });
+  // everything the heroes need from this file
+  const HV = HeroView({ T, scene, real, U, COL, calm, swarm, fx: {
+    burst, puff, ash, glare, floater, file, seg, effect: e => effect(e), chip: o => { if (chips.length > 330) chips.shift(); chips.push(Object.assign({ t: 0, r: Math.random() * 6 }, o)); }, shake: k => { shake = Math.max(shake, k); }, flash: k => { flash = Math.max(flash, k); },
+    line: (p, life, w, col, k) => { if (lines.length < 90) lines.push({ p, t: 0, life, w, col, k }); }, boom: (x, d, y, k) => { booms.push({ x, d, y, t: 0, k }); }, toss: (x, d, s, kind, v) => { toss(x, d, s, kind, true); Object.assign(dolls[dolls.length - 1], v); },
+    glow: (x, y, z, r, col, k) => halos.add(x, y, z, r * 2.2, r * 2.2, r * 2.2, 0, 0, 0, col, k), bolt: (x, y, z, r, col, k) => bolts.add(x, y, z, r, r, r, 0, 0, 0, col, k)
+  } });
 
   /* ---------- filing characters into the ray tracer's grid ---------- */
   const used = new Uint8Array(G.GX * G.GZ);
@@ -359,11 +367,12 @@
   }
 
   /* ---------- frame ---------- */
-  let camX = 0, demo = 0, mz = 0, gust = 0, flash = 0; const lines = [];
+  let cur = null, star = null, tilt = 0, camX = 0, demo = 0, mz = 0, gust = 0, flash = 0; const lines = [];
   function seg(x1, y1, z1, x2, y2, z2, w, col, k) { const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1, l = Math.hypot(dx, dy, dz) || 0.01; E.order = 'YXZ'; bolts.add((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, w, w, l * 0.52, -Math.asin(dy / l), Math.atan2(dx, dz), 0, col, k); } const hit = (o, t) => Math.max(0, 1 - (t - o.hit) / 0.1);
   function draw(g, dt, mode) {
-    const t = g ? g.t : demo; demo += dt; const scroll = g ? g.p : demo * 2.2; U.uScroll.value = scroll; U.uTime.value = demo; for (const q of scenery) if (q.visible) q.position.z = scroll % REP; gust += ((g ? g.gust || 0 : 0) * 5) * dt; fall.material.uniforms.uGust.value = gust; fall.material.uniforms.uPx.value = gl.getPixelRatio();
+    cur = g;     const t = g ? g.t : demo; demo += dt; const scroll = g ? g.p : demo * 2.2; U.uScroll.value = scroll; U.uTime.value = demo; for (const q of scenery) if (q.visible) q.position.z = scroll % REP; gust += ((g ? g.gust || 0 : 0) * 5) * dt; fall.material.uniforms.uGust.value = gust; fall.material.uniforms.uPx.value = gl.getPixelRatio();
     flash = Math.max(0, flash - dt * 4.5); const fl = 1 + 9 * flash * flash; U.uSunCol.value.copy(sunBase).multiplyScalar(fl); sun.intensity = baseSun * fl;
+    { const m = HV.mood, a = (m.r + m.g + m.b) / 3; U.uSunCol.value.x *= m.sun * m.r / a; U.uSunCol.value.y *= m.sun * m.g / a; U.uSunCol.value.z *= m.sun * m.b / a; sun.intensity *= m.sun; U.uZen.value.copy(zenBase).multiply(P.set(m.r, m.g, m.b)); U.uHor.value.copy(horBase).multiply(P); U.uFogC.value.setRGB(U.uHor.value.x, U.uHor.value.y, U.uHor.value.z); U.uAmb.value = ambBase * (0.35 + 0.65 * a); if (Math.abs(a - envK) > 0.004) { envK = a; for (const q of patched) q.envMapIntensity = 0.62 * ambBase * (0.4 + 0.6 * a); } }
     spans.forEach((s, i) => { s.position.z = 30 - i * SPAN + (scroll % SPAN); }); rails.position.z = scroll % 2;
     for (const q of troupes) q.begin(); for (const q of swarms) q.begin(); grid.fill(0); used.fill(0); bossN = 0; let gates = 0, mark = 0, fire = 0; wagon.visible = krak.visible = false;
     const strip = (x0, x1, k) => { const m = marks[mark++]; if (!m) return; m.visible = true; m.material.uniforms.uC.value.set(2.3, 0.1, 0.05); x0 = Math.max(x0, -5.1); x1 = Math.min(x1, 5.1); m.scale.set(x1 - x0, 21, 1); m.position.set((x0 + x1) / 2, 0.04, -4.5); m.material.uniforms.uK.value = k; m.material.uniforms.uR.value = 0; };
@@ -378,11 +387,12 @@
       }
       for (const f of g.foes) {
         if (f.kind === 'boss') { if (!f.dead) bossDraw(f, g, dt); continue; }
-        const gold = f.kind === 'gold', cr = f.kind === 'crab', set = gold ? golds : cr ? crabs : reds, run = f.awake ? 1 : 0, step = t * (f.kind === 'runner' ? 14 : cr ? 16 : 9) + f.ph, thr = f.kind === 'thrower', th = thr && f.threw !== undefined ? Math.max(0, 1 - (t - f.threw) / 0.35) : 0;
+        const held = f.stone > t, gold = f.kind === 'gold', cr = f.kind === 'crab', set = held ? cr ? paleC : pale : gold ? golds : cr ? crabs : reds, run = f.awake ? 1 : 0; let step = t * (f.kind === 'runner' ? 14 : cr ? 16 : 9) + f.ph; if (held) step = f.froze = f.froze === undefined ? step : f.froze; else f.froze = undefined; const thr = f.kind === 'thrower', th = thr && f.threw !== undefined ? Math.max(0, 1 - (t - f.threw) / 0.35) : 0;
         set.add({ x: f.x, z: -f.d, s: f.size, yaw: gold ? 0 : Math.PI, lean: f.kind === 'runner' ? -0.3 : cr ? 0 : -0.1, step, stride: run, arms: f.kind === 'bomber' ? 2.75 : cr ? 1.7 : thr ? (th ? 1.1 : 2.5) : f.awake ? 1.15 : 0.3, pump: thr ? 0.1 : 0.7, spread: cr ? 0.5 : 0.18, wide: cr ? 0.42 : 0, glow: hit(f, t) });
         file(f.x, -f.d, f.size, 0, run * Math.sin(step), gold ? 1 : -1, gold ? 2 : cr ? 4 : 1);
         if (thr && !th) spears.add(f.x - 0.3, 1.95, -f.d + 0.1, 1, 1, 1, 0.25, 0, 0);
         if (f.kind === 'guard' && f.hp > f.max * 0.4) plates.add(f.x, 0.88, -f.d + 0.66, 1.02, 1.02, 1.02, -0.08, 0, 0, COL.white, 1 + hit(f, t) * 3);
+        if (f.blind > t && f.d < 40) for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1 + f.ph; bolts.add(f.x + Math.cos(a) * 0.4, 1.95 * f.size, -f.d + Math.sin(a) * 0.4, 0.06, 0.06, 0.06, 0, 0, 0, COL.gold, 6); }
         if (f.kind === 'bomber') { const w = 1 + Math.max(0, Math.sin(t * 14 + f.ph)) * 1.4; kegs.add(f.x, 2.0 + Math.abs(Math.sin(step)) * 0.06, -f.d, 1.15, 1.15, 1.15, 0, 0, Math.PI / 2, COL.white, w); }
       }
       for (const b of g.shots) { bolts.add(b.x, 1.05, -b.d, 0.045, 0.045, 0.5, 0, 0, 0, COL.bolt, 7); }
@@ -403,14 +413,16 @@
         const h = g.hero, act = h.act === undefined ? 0 : Math.max(0, 1 - (t - h.act) / 0.35), won = g.over && g.over.won, step = t * 10;
         heroes[h.kind].add({ x: h.x, y: won ? Math.abs(Math.sin(demo * 8)) * 0.5 : 0, z: -h.d + act * 0.12, s: 1.22, step, stride: g.over ? 0 : 1, arms: won ? 2.7 : h.kind === 'medic' ? 0.5 + act * 2.2 : 1.4, spread: h.kind === 'medic' ? 0.1 : -0.42, pump: h.kind === 'medic' ? 0.8 : 0 }); file(h.x, -h.d, 1.22, 0, Math.sin(step), 1, 0);
       }
+      HV.frame(g, dt, demo);
       if (g.finishLine) { const o = g.finishLine; live.add(o.id); const v = props.get(o.id) || build(o); v.position.z = -o.d; }
       for (const id of [...props.keys()]) if (!live.has(id)) drop(id);
       if (!g.over) for (const z of g.zones) z.r ? disc(z.x, z.d, z.r, z.t / z.dur) : strip(z.x0, z.x1, z.t / z.dur);
       if (g.boss && g.boss.type === 'wagon' && g.boss.move === 'shells') for (const z of g.zones) { const k = z.t / z.dur; if (k > 0.35) { const q = (k - 0.35) / 0.65; bolts.add(z.x, 14 * (1 - q) + 0.4, -z.d - 3 * (1 - q), 0.42, 0.42, 0.42, 0, 0, 0, COL.iron, 1); glows.add(z.x, 14 * (1 - q) + 1.1, -z.d - 3.4 * (1 - q), 0.3, 0.7, 0.3, 0, 0, 0, COL.flash, 1.6); } }
       mz += (fire - mz) * Math.min(1, dt * 30);
     } else {
-      U.uHoleN.value = 0; mz = 0; for (let i = 0; i < 11; i++) { const a = i * 2.39996, q = 0.62 * Math.sqrt(i), x = Math.cos(a) * q, z = -Math.sin(a) * q - 5.4, step = demo * 9 + i; blues.add({ x, z, step, stride: 1, arms: 1.4, spread: -0.42 }); file(x, z, 1, 0, Math.sin(step), 1, 0); }
-      for (let i = 0; i < 26; i++) { const x = (i % 7 - 3) * 1.15 + Math.sin(i * 7) * 0.3, z = -17 - Math.floor(i / 7) * 1.7 - Math.sin(i * 5) * 0.4, s = i === 24 ? 2.1 : 1, step = demo * 8 + i * 2; reds.add({ x, z, yaw: Math.PI, step, stride: 1, arms: 1.1, pump: 0.7, spread: 0.18, lean: -0.1, s }); file(x, z, s, 0, Math.sin(step), -1, 1); }
+      U.uHoleN.value = 0; mz = 0; if (star) { if (mode === 'hall') HV.stand(star.id, star.lv, { yaw: star.yaw, cast: star.cast, proud: 1 }, demo, dt); else HV.stand(star.id, star.lv, { walk: 1, z: -5.4 }, demo, dt); }
+      if (mode !== 'hall') for (let i = 0; i < 14; i++) { const a = i * 2.39996, q = star ? 0.62 * Math.sqrt(i + 5) : 0.62 * Math.sqrt(i), x = Math.cos(a) * q, z = -Math.sin(a) * q - 5.4, step = demo * 9 + i; blues.add({ x, z, step, stride: 1, arms: 1.4, spread: -0.42 }); file(x, z, 1, 0, Math.sin(step), 1, 0); }
+      if (mode !== 'hall') for (let i = 0; i < 26; i++) { const x = (i % 7 - 3) * 1.15 + Math.sin(i * 7) * 0.3, z = -17 - Math.floor(i / 7) * 1.7 - Math.sin(i * 5) * 0.4, s = i === 24 ? 2.1 : 1, step = demo * 8 + i * 2; reds.add({ x, z, yaw: Math.PI, step, stride: 1, arms: 1.1, pump: 0.7, spread: 0.18, lean: -0.1, s }); file(x, z, s, 0, Math.sin(step), -1, 1); }
     }
     U.uGateN.value = gates; U.uBossN.value = bossN; for (let i = mark; i < marks.length; i++) marks[i].visible = false; gridTex.needsUpdate = true;
 
@@ -443,7 +455,8 @@
     for (const q of troupes) q.end(); for (const q of swarms) q.end();
 
     camX += ((g ? g.x * 0.62 : Math.sin(demo * 0.3) * 0.6) - camX) * Math.min(1, dt * 6); shake = Math.max(0, shake - dt * 1.6); const j = calm ? 0 : shake * shake * 1.1, wide = cam.aspect > 0.8;
-    if (mode === 'home') { cam.position.set(camX, 6.0, 9.4); cam.lookAt(camX * 0.6, wide ? 1.5 : 2.3, -9); } else { const boss = g && g.boss && g.boss.on && !g.over; lift += ((boss ? 1 : 0) - lift) * Math.min(1, dt * 1.5); cam.position.set(camX + (Math.random() - 0.5) * j, 10.4 - lift * 1.2 + (Math.random() - 0.5) * j, 9.6 + lift * 0.9); cam.lookAt(camX * 0.86, lift * 1.7, -8.2 - lift * 1.2); }
+    tilt += (HV.mood.up - tilt) * Math.min(1, dt * 3);
+    if (mode === 'hall') { cam.position.set(0, 3.1, 7.2); cam.lookAt(0, 1.0, 0); } else if (mode === 'home') { cam.position.set(camX, 6.0, 9.4); cam.lookAt(camX * 0.6, wide ? 1.5 : 2.3, -9); } else { const boss = g && g.boss && g.boss.on && !g.over; lift += ((boss ? 1 : 0) - lift) * Math.min(1, dt * 1.5); cam.position.set(camX + (Math.random() - 0.5) * j, 10.4 - lift * 1.2 - tilt * 1.1 + (Math.random() - 0.5) * j, 9.6 + lift * 0.9 + tilt * 1.4); cam.lookAt(camX * 0.86, lift * 1.7 + tilt * 1.3, -8.2 - lift * 1.2); }
     dome.position.copy(cam.position); render(); tune(dt);
   }
   let lift = 0;
@@ -486,5 +499,5 @@
   gl.setRenderTarget(main); gl.compile(scene, cam); gl.setRenderTarget(null);
   Promise.all(pending).then(() => { warm = Math.max(warm, 1); });
   const V = new T.Vector3(); function project(x, y, d) { V.set(x, y, -d).project(cam); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight]; }
-  window.View = { HV, again: render, scene, cam, sun, lamp, setScene, draw, effect, mood, clear, project, gl, ready: Promise.all(pending), TIERS, get tier() { return tier; }, setQuality(q, from) { if (q === 'auto') { auto = true; setTier(from || 0); } else { auto = false; setTier(q); } } };
+  window.View = { HV, set star(v) { star = v; if (v) HV.want(v.id); }, get star() { return star; }, again: render, scene, cam, sun, lamp, setScene, draw, effect, mood, clear, project, gl, ready: Promise.all(pending), TIERS, get tier() { return tier; }, setQuality(q, from) { if (q === 'auto') { auto = true; setTier(from || 0); } else { auto = false; setTier(q); } } };
 })();
