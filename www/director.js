@@ -32,6 +32,7 @@
     st.next = g.t + k.react;
     let close = 0; for (const f of g.foes) if (f.bite && f.d < 15 && f.d > 0) close++;
     if (g.charge >= 1 && (close > 7 || (close && g.men.length < 7) || (g.boss && g.boss.on))) g.blast();
+    if (g.champ && g.champ.ready && !g.wave && g.t > 5 && g.charge < 1 && (close > 9 || (close > 1 && g.men.length < 7) || (g.boss && g.boss.on && g.boss.time > 3))) g.cast();
     if (g.zones.length) {                                   // get out of the marked ground
       let bx = g.x, bc = 1e9; const spread = 0.47 * Math.sqrt(g.men.length);
       for (let x = -4; x <= 4; x += 0.5) { let c = Math.abs(x - g.x) * 0.05; for (const z of g.zones) c += z.r ? Math.max(0, z.r + spread * 0.6 - Math.abs(x - z.x)) * 0.5 : Math.max(0, Math.min(z.x1, x + spread) - Math.max(z.x0, x - spread)); if (c < bc) { bc = c; bx = x; } }
@@ -57,8 +58,8 @@
     for (const c of g.crates) if (c.d < 6 && c.d > -2 && Math.abs(x - c.x) < 2.6) x = c.x > 0 ? -1.5 : 1.5;
     return st.aim = x + (st.r() - 0.5) * k.err;
   }
-  function play(spec, skill, seed, dt, kit, perks) {
-    const g = new S.Game(spec, kit || S.parKit(spec.level), !kit, perks || S.parPerks(spec.level)), st = { next: 0, aim: 0, r: S.rng(seed) }, k = SKILL[skill];
+  function play(spec, skill, seed, dt, kit, perks, champ) {
+    const g = new S.Game(spec, kit || S.parKit(spec.level), !kit, perks || S.parPerks(spec.level), kit ? champ : S.parHero(spec.level)), st = { next: 0, aim: 0, r: S.rng(seed) }, k = SKILL[skill];
     while (!g.over && g.t < 240) { g.step(dt || 1 / 30, botAim(g, st, k)); g.events.length = 0; }
     return g;
   }

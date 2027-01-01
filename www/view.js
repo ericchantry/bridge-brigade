@@ -348,6 +348,8 @@
     }
   }
 
+  const HV = HeroView({ T, scene, real, U, COL, calm });
+
   /* ---------- filing characters into the ray tracer's grid ---------- */
   const used = new Uint8Array(G.GX * G.GZ);
   function file(x, z, s, y, swing, fwd, kind) {
@@ -484,5 +486,5 @@
   gl.setRenderTarget(main); gl.compile(scene, cam); gl.setRenderTarget(null);
   Promise.all(pending).then(() => { warm = Math.max(warm, 1); });
   const V = new T.Vector3(); function project(x, y, d) { V.set(x, y, -d).project(cam); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight]; }
-  window.View = { setScene, draw, effect, mood, clear, project, gl, ready: Promise.all(pending), TIERS, get tier() { return tier; }, setQuality(q, from) { if (q === 'auto') { auto = true; setTier(from || 0); } else { auto = false; setTier(q); } } };
+  window.View = { HV, again: render, scene, cam, sun, lamp, setScene, draw, effect, mood, clear, project, gl, ready: Promise.all(pending), TIERS, get tier() { return tier; }, setQuality(q, from) { if (q === 'auto') { auto = true; setTier(from || 0); } else { auto = false; setTier(q); } } };
 })();

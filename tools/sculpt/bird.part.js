@@ -1,0 +1,7 @@
+// birds, sculpted upright: head up, back to +z. The eagle is the Wind Eagle; the raven flies for Raven and Odin
+'use strict';
+const B = require('./body.js'), { M, ball, ell, cone2, rope, curve, Figure, mix } = B, { sin, cos, PI, abs } = Math;
+module.exports = (name, c) => { const F = new Figure(name), body = M(c.body, 0.55, 0, { n: 0.25 }), head = M(c.head, 0.5, 0, { n: 0.15 }), beak = M(c.beak, 0.3, 0.1), eye = M(c.eye, 0.3, 0, { g: 3, n: 0 }), m = M(c.wing, 0.55, 0, { n: 0.25 }), tip = c.glow ? M(c.tip, 0.4, 0, { g: c.glow, n: 0 }) : M(c.tip, 0.5, 0, { n: 0.2 });
+  F.big = F.drop = 0; F.group('body', c.res || 0.011, c.tris); F.add(ell(0, 1.3, 0.1, 0.13, 0.3, 0.12), body, 'chest', 0); F.add(ell(0, 1.0, 0.1, 0.085, 0.16, 0.07), body, 'hips', 0.08); F.add(cone2([0, 1.5, 0.08], [0, 1.72, 0.05], 0.095, 0.072), head, 'chest', 0.05); F.add(ell(0, 1.77, 0.04, 0.072, 0.082, 0.078), head, 'head', 0.03); F.add(rope(curve([[0, 1.81, 0.03], [0, 1.9, 0.015], [0, 1.93, -0.02], [0, 1.925, -0.055]], 8), 0.032, 0.006), beak, 'head', 0.008);
+  for (const s of [1, -1]) { F.add(ball(0.058 * s, 1.8, 0.055, 0.016), eye, 'head', 0.001); F.add(cone2([0.05 * s, 1.1, 0.0], [0.05 * s, 0.95, -0.02], 0.022, 0.014), beak, 'hips', 0.01); B.wing(F, s, { m, mid: M(c.mid, 0.55, 0, { n: 0.2 }), tip, top: body, span: c.span, lift: 0.35, n: c.n || 9, sweep: 0.1 }); }
+  for (let i = -3; i <= 3; i++) B.feather(F, [i * 0.02, 0.95, 0.12], [i * 0.13, -1, 0.05], [0, 0, 1], 0.5 - abs(i) * 0.03, 0.055, m, tip, 'hips', { nv: 3, w: 0.15 }); return F; };

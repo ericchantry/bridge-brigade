@@ -1,0 +1,1 @@
+module.exports = () => require('./bird.part.js')('crow', { body: 0x14141c, head: 0x191923, beak: 0x2a2a30, eye: 0xffc23c, wing: 0x12121a, mid: 0x1e1a30, tip: 0x3a2a68, span: 0.95, tris: 900, n: 7, res: 0.014 });
