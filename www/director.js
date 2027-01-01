@@ -88,7 +88,7 @@
   function choose(level, heat, attempt, opt) { let b; for (b of draft(level, heat, attempt || 0, opt)); return b; }
   // The daily: the same level for everyone on that date, with a set kit and its own twist, hero and place.
   const DAILY = 11;
-  function daily(day) { return { twist: S.TWISTS[day % 4], hero: S.HEROES[(day >> 1) % 3], place: (day * 3 + 1) % 4, champ: H.LIST[(day * 5 + 2) % H.LIST.length].id }; }
+  function daily(day) { return { twist: S.TWISTS[day % 4], hero: S.HEROES[(day >> 1) % 3], place: (day * 3 + 1) % 4, champ: H.LIST[(day * 5 + Math.floor(day / 12) + 2) % H.LIST.length].id }; }
 
   const api = { DAILY, daily, HEAT_START, DRAFTS, afterWin, afterLoss, target, draft, choose, play, strain, rate, botAim, SKILL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Director = api;

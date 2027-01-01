@@ -450,7 +450,7 @@
       const burn = hexT < 2.4 ? Math.min(1, hexT * 8) * Math.min(1, (2.4 - hexT) / 1.1) : 0; U.uHex.value.set(hexX, Math.min(34, R), burn, 0); const dim = hexT < 1.7 ? Math.min(1, hexT * 7) * Math.min(1, (1.7 - hexT) / 0.7) : 0; final.uniforms.uTint.value.set(1.02 - 0.42 * dim, 1 - 0.2 * dim, 0.985 - 0.3 * dim);
       if (on && hexT > 0.05) { lampT = 0; lampP = 5.5 * fade; lampX = hexX; lampD = Math.min(R, 22); U.uLampCol.value.set(0.25, 1, 0.4); lamp.color.setRGB(0.25, 1, 0.4); } }
     ringT += dt; ring.visible = ringT < 0.6; if (ring.visible) { const q = 1 + ringT * 42; ring.scale.set(q, 2.2, q); ring.position.set(ringX, 1.1, 0); ring.material.uniforms.uA.value = 1 - ringT / 0.6; }
-    lampT += dt; lampD -= back * dt; const lp = lampT < 0.5 ? lampP * (1 - lampT / 0.5) ** 2 : 0; U.uLamp.value.set(lampX, 1.7, -lampD, lp); lamp.position.set(lampX, 1.9, -lampD); lamp.intensity = lp * 14;
+    lampT += dt; lampD -= back * dt; const lp = lampT < 0.5 ? lampP * (1 - lampT / 0.5) ** 2 : 0; U.uLamp.value.set(lampX, 1.7, -lampD, lp); lamp.position.set(lampX, 1.9, -lampD); lamp.intensity = lp * 14; if (mode === 'hall') { lamp.position.set(2.6, 4.6, 5); lamp.color.setRGB(1, 0.94, 0.86); lamp.intensity = U.uNight.value ? 95 : 30; }
     if (g) { let front = 0; for (const m of g.men) front = Math.max(front, m.d); U.uMuzzle.value.set(g.x, 1.4 + Math.sqrt(g.men.length) * 0.34, -front - 1.4, mz * Math.min(0.75, 0.12 + g.men.length * 0.02)); muzzle.position.set(g.x, 1.6, -front - 1.2); muzzle.intensity = mz * 5; } else { U.uMuzzle.value.w = 0; muzzle.intensity = 0; }
     for (const q of troupes) q.end(); for (const q of swarms) q.end();
 

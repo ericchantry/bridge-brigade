@@ -200,6 +200,8 @@ window.HeroView = function (X) {
         fx.file(c.x, 0, 1.9, y, g.over ? 0 : sin(t * 7.5), 1, 0); halo(id, c.lv, c.x, 0, t, 1.25);
         const flying = g.flying.some(o => o.kind === 'hammer'), lent = id === 'odin' && on && sigT > 0.35; if (r.item) r.item.visible = !(id === 'thor' && flying) && !lent;
       }
+      // build what the signature move needs while nothing is happening yet, one piece a frame
+      if (!on && !g.over) { if (id === 'anubis') pack(); else if (id === 'athena') phalanx(); else if (id === 'gluskabe') { if (!eagle) eagle = get('eagle'); } else if (id === 'freya') { if (riders.length < 5) rider(riders.length); } else if (id === 'thor') weapon('thor', 0.25); else if (id === 'odin') weapon('odin', 1.55); }
       // thrown hammer, arrows
       for (const o of g.flying) if (o.kind === 'hammer') { const w = weapon('thor', 0.25), k = clamp(o.t / o.dur, 0, 1), x = mix(c.x + 0.9, o.f.x, k), d = mix(0.8, o.f.d, k), y = mix(2.3, 1.2, k) + sin(k * PI) * 0.7; if (w) { w.mesh.visible = true; w.mesh.scale.setScalar(2); w.mesh.position.set(x, y, -d); w.mesh.rotation.set(-t * 24, 0, 0.3); } fx.glow(x, y, -d, 0.75, COL.bolt, 0.9); if (random() < 0.8) fx.chip({ x, y, d, vx: (random() - 0.5) * 2, vd: -2, vy: random() * 2, s: 0.07, life: 0.35, col: COL.bolt, hot: 6 }); }
         else { fx.seg(o.x, 1.5, -o.d + 3.2, o.x, 1.4, -o.d, 0.075, COL.sky, 7); fx.seg(o.x, 1.4, -o.d + 0.7, o.x, 1.4, -o.d - 0.3, 0.17, COL.white, 9); fx.seg(o.x, 1.5, -o.d + 7, o.x, 1.5, -o.d + 3, 0.03, COL.sky, 3); }
