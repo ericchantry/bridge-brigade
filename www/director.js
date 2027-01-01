@@ -4,6 +4,7 @@
 (function (root) {
   'use strict';
   const S = typeof module !== 'undefined' && module.exports ? require('./sim.js') : root.Sim;
+  const H = typeof module !== 'undefined' && module.exports ? require('./heroes.js') : root.Heroes;
   const HEAT_START = 0.34, DRAFTS = 8, RUNS = 5;
   const clamp = S.clamp;
 
@@ -59,7 +60,7 @@
     return st.aim = x + (st.r() - 0.5) * k.err;
   }
   function play(spec, skill, seed, dt, kit, perks, champ) {
-    const g = new S.Game(spec, kit || S.parKit(spec.level), !kit, perks || S.parPerks(spec.level), kit ? champ : S.parHero(spec.level)), st = { next: 0, aim: 0, r: S.rng(seed) }, k = SKILL[skill];
+    const g = new S.Game(spec, kit || S.parKit(spec.level), !kit, perks || S.parPerks(spec.level), kit ? champ : S.parHero(spec.level, spec.champ)), st = { next: 0, aim: 0, r: S.rng(seed) }, k = SKILL[skill];
     while (!g.over && g.t < 240) { g.step(dt || 1 / 30, botAim(g, st, k)); g.events.length = 0; }
     return g;
   }
@@ -87,7 +88,7 @@
   function choose(level, heat, attempt, opt) { let b; for (b of draft(level, heat, attempt || 0, opt)); return b; }
   // The daily: the same level for everyone on that date, with a set kit and its own twist, hero and place.
   const DAILY = 11;
-  function daily(day) { return { twist: S.TWISTS[day % 4], hero: S.HEROES[(day >> 1) % 3], place: (day * 3 + 1) % 4 }; }
+  function daily(day) { return { twist: S.TWISTS[day % 4], hero: S.HEROES[(day >> 1) % 3], place: (day * 3 + 1) % 4, champ: H.LIST[(day * 5 + 2) % H.LIST.length].id }; }
 
   const api = { DAILY, daily, HEAT_START, DRAFTS, afterWin, afterLoss, target, draft, choose, play, strain, rate, botAim, SKILL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Director = api;

@@ -6,19 +6,21 @@ window.HeroView = function (X) {
   const UP = { hips: null, spine: 'hips', chest: 'spine', head: 'chest', uR: 'chest', uL: 'chest', fR: 'uR', fL: 'uL', hR: 'fR', hL: 'fL', tR: 'hips', tL: 'hips', sR: 'tR', sL: 'tL', oR: 'sR', oL: 'sL', wR: 'chest', wL: 'chest', vR: 'wR', vL: 'wL', tail: 'hips' };
 
   /* ---------- the hero's skin: metal, cloth and glowing parts in one material, with a coloured rim of light ---------- */
-  const look = { uRim: { value: new T.Vector3(0.1, 0.17, 0.28) }, uPow: { value: 1 }, uTrail: { value: 0 }, uStone: { value: 0 } };
+  const look = { uRim: { value: new T.Vector3(0.1, 0.17, 0.28) }, uPow: { value: 1 }, uTrail: { value: 0 }, uLock: { value: 0 } };
   const VH = 'attribute float aSway; uniform float uTime,uTrail;', VB = 'transformed+=aSway*vec3(sin(uTime*2.7+position.y*5.+position.z*6.)*.045,uTrail*.16+sin(uTime*3.3+position.x*8.)*.02,uTrail*.55+sin(uTime*4.1+position.y*6.+position.x*7.)*(.03+.07*uTrail));';
-  const FR = f => f.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uPow;').replace('float metalnessFactor=vMat.y;', 'float metalnessFactor=vMat.y>1.02?0.:vMat.y;')
+  const FR = f => f.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uPow,uLock;').replace('float metalnessFactor=vMat.y;', 'float metalnessFactor=vMat.y>1.02?0.:vMat.y;')
     // gold should stay gold under a blue sky
     .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance=mix(radiance,vec3(dot(radiance,vec3(.3,.55,.15)))*vec3(1.08,1.,.9),.72); iblIrradiance=mix(iblIrradiance,vec3(dot(iblIrradiance,vec3(.3,.55,.15))),.4);')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vMat.y>1.02) totalEmissiveRadiance+=diffuseColor.rgb*(vMat.y-1.)*uPow; { float rm=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.); totalEmissiveRadiance+=uRim*rm*(.35+.65*clamp(normal.y*.5+.7,0.,1.)); }');
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vMat.y>1.02) totalEmissiveRadiance+=diffuseColor.rgb*(vMat.y-1.)*uPow; { float rm=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.); totalEmissiveRadiance+=uRim*rm*(.35+.65*clamp(normal.y*.5+.7,0.,1.)); }')
+    // a hero who has not joined yet is only a dark outline
+    .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.01,.016,.03)+uRim*3.5*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.),uLock);');
   const mat = real({ vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide }, { verts: 1, key: 'god', uniforms: look, vHead: VH, vBody: VB, frag: FR });
 
   /* ---------- loading ---------- */
   const store = new Map();
   function load(id) {
-    if (store.has(id)) return store.get(id).wait; const e = { wait: null, kit: null }; store.set(id, e);
-    e.wait = fetch('gods/' + id + '.bin').then(r => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }).then(b => e.kit = unpack(b)).catch(() => { store.delete(id); return null; }); return e.wait;
+    const old = store.get(id); if (old && (!old.retry || performance.now() < old.retry)) return old.wait; const e = { wait: null, kit: null, retry: 0 }; store.set(id, e);
+    e.wait = fetch('gods/' + id + '.bin').then(r => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }).then(b => e.kit = unpack(b)).catch(() => { e.retry = performance.now() + 6000; return null; }); return e.wait;
   }
   function unpack(buf) {
     const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const take = (A, c) => { const a = new A(buf, o, c); o += Math.ceil(a.byteLength / 4) * 4; return a; };
@@ -73,12 +75,12 @@ window.HeroView = function (X) {
     odin: { hold: STAFF, act: { LU: [-0.4, 0.3, -0.9], LF: [-0.1, 0.3, -1] }, cast: RAISE },
     skywoman: { hover: 0.3, hold: { RU: [0.45, -0.6, -0.5], RF: [0.1, 0.1, -1], RH: [0, 0, 0], LU: [-0.7, -0.6, 0], LF: [-0.6, -0.2, -0.7] }, act: { RU: [0.4, 0.2, -0.8], RF: [0.1, 0.7, -0.7], RH: [0, 0, 0] }, cast: Object.assign({}, RAISE, { LU: [-0.9, 0.4, -0.2], LF: [-0.7, 0.8, -0.2], RU: [0.9, 0.4, -0.2], RF: [0.7, 0.8, -0.2] }) },
     poseidon: { size: 1.85, hold: STAFF, act: THRUST, cast: RAISE },
-    ra: { size: 1.8, hover: 0.32, hold: STAFF, act: { LU: [-0.6, 0.1, -0.8], LF: [-0.2, 0.2, -1], fold: 0.35 }, cast: Object.assign({}, RAISE, { LU: [-0.7, 0.7, -0.2], LF: [-0.3, 1, -0.2] }) }
+    ra: { size: 1.8, hover: 0.32, hold: STAFF, act: { LU: [-0.6, 0.1, -0.8], LF: [-0.2, 0.2, -1], fold: 0.72 }, cast: Object.assign({}, RAISE, { LU: [-0.7, 0.7, -0.2], LF: [-0.3, 1, -0.2] }) }
   };
   const EXTRA = { anubis: 'jackal', freya: 'valkyrie', gluskabe: 'eagle', raven: 'crow', odin: 'crow' }, HUE = {}; for (const h of Heroes.LIST) HUE[h.id] = new T.Color(h.hue);
   const want = id => { load(id); if (EXTRA[id]) load(EXTRA[id]); }, sizeOf = id => LOOK[id].size || 1.75;
   function walk(r, id, t, dt, o) {                                           // o: act, cast, won, still: how far into each pose
-    const L = LOOK[id]; let p = Object.assign({}, REST, { fold: 1, wings: 0.15, flap: 0 }, L.hover ? HOVER : 0, L.hold); if (o.act > 0) p = blend(p, Object.assign({}, p, L.act), ease(o.act)); if (o.cast > 0) p = blend(p, Object.assign({}, p, L.cast), ease(o.cast)); if (o.won) p = Object.assign(p, RAISE);
+    const L = LOOK[id]; let p = Object.assign({}, REST, { fold: 1, wings: 0.15, flap: 0 }, L.hover ? HOVER : 0, L.hold); if (o.act > 0) p = blend(p, Object.assign({}, p, L.act), ease(o.act)); if (o.cast > 0) p = blend(p, Object.assign({}, p, L.cast), ease(o.cast)); if (o.won) p = Object.assign(p, RAISE); if (o.lost) p = Object.assign(p, { y: -0.36, legs: [1.15, -0.2, -1.6, -1.5], chest: [-0.4, 0, 0], head: [-0.4, 0, 0], LU: [-0.3, -0.9, -0.3], LF: [0.1, -0.9, -0.5] });
     if (o.proud) Object.assign(p, { fold: 0, wings: 0.25 }); if (!r.cur) r.cur = p; r.cur = blend(r.cur, p, 1 - Math.exp(-dt * 13)); let q = r.cur;
     if (L.hover) q = Object.assign({}, q, { y: q.y + sin(t * 2.2) * 0.04 }); else if (!L.slither) q = run(q, t * 7.5, o.still ? 0 : 1); q = Object.assign({}, q, { flap: q.fold > 0.5 ? 0.02 * sin(t * 15) : 0.08 * sin(t * (o.cast > 0 ? 7 : 2.4)) + 0.05, chest: [q.chest[0] + sin(t * 2) * 0.012, q.chest[1], q.chest[2]] }); pose(r, q);
     if (L.slither) { rot(r.b.tail, 0, sin(t * 3.2) * 0.22, 0); r.b.hips.rotation.y += sin(t * 3.2 + 1) * 0.12; }
@@ -183,18 +185,18 @@ window.HeroView = function (X) {
   // the hero alone, for the home screen and the hero hall
   function stand(id, lv, o, t, dt) {
     hideAll(); drawT = t; const r = get(id); if (!r) return; if (shown !== id) { shown = id; r.cur = null; } glowFor(id, lv); look.uTrail.value = o.walk ? 0.5 : 0.1; const s = sizeOf(id), y = walk(r, id, t, dt, { act: 0, cast: o.cast || 0, still: !o.walk, proud: o.proud }); r.root.visible = true; r.root.scale.setScalar(s); r.root.position.set(o.x || 0, y * s * 0.6, o.z || 0); r.root.rotation.set(0, o.yaw || 0, 0); if (r.item) r.item.visible = true;
-    halo(id, lv, o.x || 0, o.z || 0, t, o.proud ? 2.2 : 1.5); mood.r = mood.g = mood.b = mood.sun = 1; mood.up = mood.back = 0; for (const q of [petal, stalk]) { q.begin(); q.end(); } for (const m of sweeps.concat(spouts)) m.visible = false;
+    look.uLock.value = o.lock ? 1 : 0; if (o.lock) { aura.visible = false; } else halo(id, lv, o.x || 0, o.z || 0, t, o.proud ? 1.9 : 1.5); mood.r = mood.g = mood.b = mood.sun = 1; mood.up = 0; after({ x: 0, rad: 1 }, dt, t, 0);
   }
   function halo(id, lv, x, z, t, size) {                                     // brighter and wider as the hero levels up
     const k = clamp((lv - 1) / 9, 0, 1); aura.visible = true; aura.position.set(x, 0.045, z); aura.scale.setScalar(size * (1 + 0.5 * k) * 2); const c = HUE[id]; aura.u.uC.value.set(c.r, c.g, c.b); aura.u.uA.value = (0.35 + 1.5 * k) * (1 + 0.15 * sin(t * 3)); aura.u.uK.value = styleOf(id);
     const n = lv < 3 ? 0 : Math.round(lv * 0.9); for (let i = 0; i < n; i++) { const a = t * (1.1 + (i % 3) * 0.25) + i * 2.4, q = size * (0.7 + 0.3 * sin(i * 3.1)), y = ((t * 0.7 + i * 0.37) % 1) * 3.6; fx.bolt(x + cos(a) * q, 0.2 + y, z + sin(a) * q, 0.035, c, 5 * (1 - y / 3.6)); }
   }
   function frame(g, dt, t) {
-    hideAll(); const c = g.champ; S.t += dt; const back = g.over ? 0 : g.moving ? 5 : 0; let M0 = null;
+    hideAll(); look.uLock.value = 0; const c = g.champ; S.t += dt; const back = g.over ? 0 : g.moving ? 5 : 0; let M0 = null;
     if (c) {
       const id = c.id, r = get(id), sc = sizeOf(id), on = g.sig && S.id === id, sigT = S.t, won = g.over && g.over.won, u = (g.t - c.act) / 0.5, act = u < 1 ? (u < 0.3 ? u / 0.3 : 1 - (u - 0.3) / 0.7) : 0, hold = { athena: 7.6, ra: 3, sekhmet: 2.7, skywoman: 2, poseidon: 2.4, thor: 2.4, gluskabe: 2.6 }[id] || 1.4, cast = on || sigT < S.dur ? clamp(min(sigT * 5, (hold - sigT) * 3), 0, 1) * (S.id === id ? 1 : 0) : 0, hue = HUE[id];
       if (r) {
-        if (shown !== id) { shown = id; r.cur = null; } glowFor(id, c.lv); if (cast) look.uPow.value *= 1 + 0.8 * cast; look.uTrail.value = g.over ? 0.1 : 0.75; const y = walk(r, id, t, dt, { act: id === 'ra' ? (c.beam ? 1 : 0) : act, cast, won, still: !!g.over }); r.root.visible = true; r.root.scale.setScalar(sc * (1 + 0.12 * cast)); r.root.position.set(c.x, y * sc * 0.6, 0); r.root.rotation.set(0, -(g.vx || 0) * 0.03, -(g.vx || 0) * 0.014); r.root.updateMatrixWorld(true);
+        if (shown !== id) { shown = id; r.cur = null; } glowFor(id, c.lv); if (cast) look.uPow.value *= 1 + 0.8 * cast; look.uTrail.value = g.over ? 0.1 : 0.75; const y = walk(r, id, t, dt, { act: id === 'ra' ? (c.beam ? 1 : 0) : act, cast, won, lost: g.over && !won, still: !!g.over }); r.root.visible = true; r.root.scale.setScalar(sc * (1 + 0.12 * cast)); r.root.position.set(c.x, y * sc * 0.6, 0); r.root.rotation.set(0, -(g.vx || 0) * 0.03, -(g.vx || 0) * 0.014); r.root.updateMatrixWorld(true);
         fx.file(c.x, 0, 1.9, y, g.over ? 0 : sin(t * 7.5), 1, 0); halo(id, c.lv, c.x, 0, t, 1.25);
         const flying = g.flying.some(o => o.kind === 'hammer'), lent = id === 'odin' && on && sigT > 0.35; if (r.item) r.item.visible = !(id === 'thor' && flying) && !lent;
       }
@@ -246,5 +248,6 @@ window.HeroView = function (X) {
   // one tiny triangle of every kind of mesh above, so no shader has to compile in the middle of a fight
   { const g = new T.BufferGeometry(), F = (n, k, v) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(9 * k).fill(v), k)); F('position', 3, 0); F('normal', 3, 0.5); F('color', 3, 1); F('aMat', 2, 0.5); F('aSway', 1, 0); F('skinIndex', 4, 0); F('skinWeight', 4, 0.25);
     const keep = m => { m.visible = false; m.castShadow = true; scene.add(m); return m; }, b = new T.Bone(), s = keep(new T.SkinnedMesh(g, mat)); s.add(b); s.bind(new T.Skeleton([b])); keep(new T.Mesh(g, mat)); keep(new T.InstancedMesh(g, mat, 1)); keep(new T.InstancedMesh(g, ghost, 1)); }
-  return { load, want, get, pose, run, blend, REST, rigs, look, mat, frame, stand, effect, fell, clear, mood, S, LOOK, HUE };
+  const topOf = id => sizeOf(id) * (2.06 + (LOOK[id].hover || 0) * 0.6);
+  return { topOf, load, want, get, pose, run, blend, REST, rigs, look, mat, frame, stand, effect, fell, clear, mood, S, LOOK, HUE };
 };

@@ -370,7 +370,7 @@
   let cur = null, star = null, tilt = 0, camX = 0, demo = 0, mz = 0, gust = 0, flash = 0; const lines = [];
   function seg(x1, y1, z1, x2, y2, z2, w, col, k) { const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1, l = Math.hypot(dx, dy, dz) || 0.01; E.order = 'YXZ'; bolts.add((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, w, w, l * 0.52, -Math.asin(dy / l), Math.atan2(dx, dz), 0, col, k); } const hit = (o, t) => Math.max(0, 1 - (t - o.hit) / 0.1);
   function draw(g, dt, mode) {
-    cur = g;     const t = g ? g.t : demo; demo += dt; const scroll = g ? g.p : demo * 2.2; U.uScroll.value = scroll; U.uTime.value = demo; for (const q of scenery) if (q.visible) q.position.z = scroll % REP; gust += ((g ? g.gust || 0 : 0) * 5) * dt; fall.material.uniforms.uGust.value = gust; fall.material.uniforms.uPx.value = gl.getPixelRatio();
+    cur = g;     const t = g ? g.t : demo; demo += dt; const scroll = g ? g.p : mode === 'hall' ? 8 : demo * 2.2; U.uScroll.value = scroll; U.uTime.value = demo; for (const q of scenery) if (q.visible) q.position.z = scroll % REP; gust += ((g ? g.gust || 0 : 0) * 5) * dt; fall.material.uniforms.uGust.value = gust; fall.material.uniforms.uPx.value = gl.getPixelRatio();
     flash = Math.max(0, flash - dt * 4.5); const fl = 1 + 9 * flash * flash; U.uSunCol.value.copy(sunBase).multiplyScalar(fl); sun.intensity = baseSun * fl;
     { const m = HV.mood, a = (m.r + m.g + m.b) / 3; U.uSunCol.value.x *= m.sun * m.r / a; U.uSunCol.value.y *= m.sun * m.g / a; U.uSunCol.value.z *= m.sun * m.b / a; sun.intensity *= m.sun; U.uZen.value.copy(zenBase).multiply(P.set(m.r, m.g, m.b)); U.uHor.value.copy(horBase).multiply(P); U.uFogC.value.setRGB(U.uHor.value.x, U.uHor.value.y, U.uHor.value.z); U.uAmb.value = ambBase * (0.35 + 0.65 * a); if (Math.abs(a - envK) > 0.004) { envK = a; for (const q of patched) q.envMapIntensity = 0.62 * ambBase * (0.4 + 0.6 * a); } }
     spans.forEach((s, i) => { s.position.z = 30 - i * SPAN + (scroll % SPAN); }); rails.position.z = scroll % 2;
@@ -420,7 +420,7 @@
       if (g.boss && g.boss.type === 'wagon' && g.boss.move === 'shells') for (const z of g.zones) { const k = z.t / z.dur; if (k > 0.35) { const q = (k - 0.35) / 0.65; bolts.add(z.x, 14 * (1 - q) + 0.4, -z.d - 3 * (1 - q), 0.42, 0.42, 0.42, 0, 0, 0, COL.iron, 1); glows.add(z.x, 14 * (1 - q) + 1.1, -z.d - 3.4 * (1 - q), 0.3, 0.7, 0.3, 0, 0, 0, COL.flash, 1.6); } }
       mz += (fire - mz) * Math.min(1, dt * 30);
     } else {
-      U.uHoleN.value = 0; mz = 0; if (star) { if (mode === 'hall') HV.stand(star.id, star.lv, { yaw: star.yaw, cast: star.cast, proud: 1 }, demo, dt); else HV.stand(star.id, star.lv, { walk: 1, z: -5.4 }, demo, dt); }
+      U.uHoleN.value = 0; mz = 0; if (star) { if (mode === 'hall') HV.stand(star.id, star.lv, { yaw: star.yaw, cast: star.cast, lock: star.lock, proud: 1 }, demo, dt); else HV.stand(star.id, star.lv, { walk: 1, z: -5.4 }, demo, dt); }
       if (mode !== 'hall') for (let i = 0; i < 14; i++) { const a = i * 2.39996, q = star ? 0.62 * Math.sqrt(i + 5) : 0.62 * Math.sqrt(i), x = Math.cos(a) * q, z = -Math.sin(a) * q - 5.4, step = demo * 9 + i; blues.add({ x, z, step, stride: 1, arms: 1.4, spread: -0.42 }); file(x, z, 1, 0, Math.sin(step), 1, 0); }
       if (mode !== 'hall') for (let i = 0; i < 26; i++) { const x = (i % 7 - 3) * 1.15 + Math.sin(i * 7) * 0.3, z = -17 - Math.floor(i / 7) * 1.7 - Math.sin(i * 5) * 0.4, s = i === 24 ? 2.1 : 1, step = demo * 8 + i * 2; reds.add({ x, z, yaw: Math.PI, step, stride: 1, arms: 1.1, pump: 0.7, spread: 0.18, lean: -0.1, s }); file(x, z, s, 0, Math.sin(step), -1, 1); }
     }
@@ -456,7 +456,7 @@
 
     camX += ((g ? g.x * 0.62 : Math.sin(demo * 0.3) * 0.6) - camX) * Math.min(1, dt * 6); shake = Math.max(0, shake - dt * 1.6); const j = calm ? 0 : shake * shake * 1.1, wide = cam.aspect > 0.8;
     tilt += (HV.mood.up - tilt) * Math.min(1, dt * 3);
-    if (mode === 'hall') { cam.position.set(0, 3.1, 7.2); cam.lookAt(0, 1.0, 0); } else if (mode === 'home') { cam.position.set(camX, 6.0, 9.4); cam.lookAt(camX * 0.6, wide ? 1.5 : 2.3, -9); } else { const boss = g && g.boss && g.boss.on && !g.over; lift += ((boss ? 1 : 0) - lift) * Math.min(1, dt * 1.5); cam.position.set(camX + (Math.random() - 0.5) * j, 10.4 - lift * 1.2 - tilt * 1.1 + (Math.random() - 0.5) * j, 9.6 + lift * 0.9 + tilt * 1.4); cam.lookAt(camX * 0.86, lift * 1.7 + tilt * 1.3, -8.2 - lift * 1.2); }
+    if (mode === 'hall') { cam.position.set(0, 3, wide ? 8.8 : 7.9); cam.lookAt(0, 0.92, 0); } else if (mode === 'home') { cam.position.set(camX, 6.0, 9.4); cam.lookAt(camX * 0.6, wide ? 1.5 : 2.3, -9); } else { const boss = g && g.boss && g.boss.on && !g.over; lift += ((boss ? 1 : 0) - lift) * Math.min(1, dt * 1.5); cam.position.set(camX + (Math.random() - 0.5) * j, 10.4 - lift * 1.2 - tilt * 1.1 + (Math.random() - 0.5) * j, 9.6 + lift * 0.9 + tilt * 1.4); cam.lookAt(camX * 0.86, lift * 1.7 + tilt * 1.3, -8.2 - lift * 1.2); }
     dome.position.copy(cam.position); render(); tune(dt);
   }
   let lift = 0;

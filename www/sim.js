@@ -54,7 +54,7 @@
     return kits[level] = kit;
   }
 
-  const parHero = level => ({ id: 'thor', lv: parKit(level).hero + 1 });     // the hero levels are sized for
+  const parHero = (level, id = 'thor') => ({ id, lv: Math.max(Heroes.byId(id).start, parKit(level).hero + 1) });     // the hero levels are sized for
 
   /* ---------- Perks: one is chosen after every boss and kept for good ---------- */
   const PERKS = [
@@ -197,7 +197,7 @@
     }
     wave(s, TUNE.last);                                          // the last stand, right in front of the finish line
     items.push({ t: 'finish', s: s + 26, x: 0 });
-    return { mode: 'level', level, heat, items, stop: s + 26, squad: 5, pay: payFor(level, items), place: sp.place, twist: sp.twist, hero: sp.hero };
+    return { mode: 'level', level, heat, items, stop: s + 26, squad: 5, pay: payFor(level, items), place: sp.place, twist: sp.twist, hero: sp.hero, champ: opt && opt.champ };
   }
 
   /* ---------- Bonus round: one minute, nobody gets hurt ---------- */
